@@ -1,12 +1,59 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { sql } from "@/lib/db";
-export type User = { id:string; organization_id:string; employee_id:string|null; email:string; role:string; first_name:string; last_name:string; branch_id:string|null };
-export function hashPassword(password:string){const salt=randomBytes(16).toString("hex");return "scrypt:"+salt+":"+scryptSync(password,salt,64).toString("hex");}
-export function verifyPassword(password:string,stored:string){const [kind,salt,hash]=stored.split(":");if(kind!=="scrypt"||!salt||!hash)return false;const actual=scryptSync(password,salt,64);const expected=Buffer.from(hash,"hex");return actual.length===expected.length&&timingSafeEqual(actual,expected);}
-export function hashToken(token:string){return createHash("sha256").update(token).digest("hex");}
-export function newToken(){return randomBytes(32).toString("base64url");}
-export async function setSession(userAccountId:string){const token=newToken();const expiry=new Date(Date.now()+1000*60*60*24*14);await sql`INSERT INTO app_sessions(user_account_id,token_hash,expires_at) VALUES (${userAccountId},${hashToken(token)},${expiry.toISOString()})`;const jar=await cookies();jar.set("hr_session",token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",expires:expiry});}
-export async function clearSession(){const jar=await cookies();const token=jar.get("hr_session")?.value;if(token)await sql`DELETE FROM app_sessions WHERE token_hash=${hashToken(token)}`;jar.delete("hr_session");}
-export async function getUser():Promise<User|null>{const token=(await cookies()).get("hr_session")?.value;if(!token)return null;const rows=await sql`SELECT ua.id,ua.organization_id,ua.employee_id,ua.email,ua.role,e.first_name,e.last_name,e.branch_id FROM app_sessions s JOIN user_accounts ua ON ua.id=s.user_account_id LEFT JOIN employees e ON e.id=ua.employee_id WHERE s.token_hash=${hashToken(token)} AND s.expires_at>now() AND ua.account_status='active' LIMIT 1`;return (rows[0] as User|undefined)??null;}
-export function isAdmin(user:User){return ["owner","admin","hr"].includes(user.role);}
+import crypto from "crypto";
+
+export type UserRole = "owner" | "admin" | "branch_manager" | "supervisor" | "staff";
+
+export interface SessionUser {
+  id: number;
+  username: string;
+  full_name: string;
+  role: UserRole;
+  department: string;
+  branch_id: number | null;
+}
+
+const SESSION_COOKIE = "hrm_session";
+export const DEVICE_COOKIE = "hrm_device_id";
+
+function getSecret(): string {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error("AUTH_SECRET must be configured with at least 32 characters");
+  return secret;
+}
+
+export function signSession(payload: SessionUser): string {
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = crypto.createHmac("sha256", getSecret()).update(data).digest("base64url");
+  return `${data}.${sig}`;
+}
+
+export function verifySession(token: string | undefined): SessionUser | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  const expected = crypto.createHmac("sha256", getSecret()).update(data).digest("base64url");
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    return JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as SessionUser;
+  } catch {
+    return null;
+  }
+}
+
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  return verifySession(token);
+}
+
+export function isManagerOrHR(role: UserRole): boolean {
+  return role === "owner" || role === "admin" || role === "branch_manager" || role === "supervisor";
+}
+
+export function isGlobalAdmin(role: UserRole): boolean {
+  return role === "owner" || role === "admin";
+}
+
+export { SESSION_COOKIE };

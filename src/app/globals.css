@@ -1,5 +1,23 @@
 @import "tailwindcss";
-:root { color-scheme: light; }
-* { box-sizing: border-box; }
-body { margin: 0; background: #f5f7fb; color: #172033; font-family: Arial, "Noto Sans Thai", sans-serif; }
-button,input,select,textarea { font: inherit; }
+
+:root {
+  color-scheme: light;
+  --background: #f5f7fa;
+  --foreground: #122546;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-kanit);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+:focus-visible {
+  outline: 2px solid #294e83;
+  outline-offset: 3px;
+}

@@ -1,18 +1,187 @@
--- HRM Demo schema for Neon PostgreSQL
+-- HRM Demo: schema for HR and admin modules. PostgreSQL 15+.
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE TABLE IF NOT EXISTS organizations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, slug text NOT NULL UNIQUE, status text NOT NULL DEFAULT 'trial' CHECK(status IN ('trial','active','suspended')), timezone text NOT NULL DEFAULT 'Asia/Bangkok', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
-CREATE TABLE IF NOT EXISTS branches(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, code text NOT NULL, name text NOT NULL, address text, latitude numeric, longitude numeric, geofence_radius_m integer NOT NULL DEFAULT 150 CHECK(geofence_radius_m>0), is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,code), UNIQUE(organization_id,name));
-CREATE TABLE IF NOT EXISTS departments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, branch_id uuid REFERENCES branches(id) ON DELETE SET NULL, code text NOT NULL, name text NOT NULL, is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,code));
-CREATE TABLE IF NOT EXISTS positions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, name text NOT NULL, level text, is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,name));
-CREATE TABLE IF NOT EXISTS employees(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, branch_id uuid REFERENCES branches(id) ON DELETE SET NULL, department_id uuid REFERENCES departments(id) ON DELETE SET NULL, position_id uuid REFERENCES positions(id) ON DELETE SET NULL, supervisor_id uuid REFERENCES employees(id) ON DELETE SET NULL, employee_code text NOT NULL, first_name text NOT NULL, last_name text NOT NULL, email text, phone text, employment_type text NOT NULL DEFAULT 'full_time' CHECK(employment_type IN ('full_time','part_time','contract','temporary')), employment_status text NOT NULL DEFAULT 'active' CHECK(employment_status IN ('active','probation','leave','resigned','terminated')), hire_date date, termination_date date, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,employee_code), UNIQUE(organization_id,email));
-CREATE INDEX IF NOT EXISTS idx_employees_org_branch_status ON employees(organization_id,branch_id,employment_status);
-CREATE TABLE IF NOT EXISTS user_accounts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, employee_id uuid REFERENCES employees(id) ON DELETE SET NULL, email text NOT NULL, password_hash text NOT NULL, role text NOT NULL DEFAULT 'employee' CHECK(role IN ('owner','admin','hr','manager','employee')), account_status text NOT NULL DEFAULT 'active' CHECK(account_status IN ('active','invited','disabled')), last_login_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,email));
-CREATE TABLE IF NOT EXISTS app_sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_account_id uuid NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE, token_hash text NOT NULL UNIQUE, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
-CREATE INDEX IF NOT EXISTS idx_app_sessions_expiry ON app_sessions(expires_at);
-CREATE TABLE IF NOT EXISTS leave_types(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, code text NOT NULL, name text NOT NULL, annual_quota_days numeric, is_paid boolean NOT NULL DEFAULT true, is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,code));
-CREATE TABLE IF NOT EXISTS leave_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, employee_id uuid NOT NULL REFERENCES employees(id) ON DELETE RESTRICT, leave_type_id uuid NOT NULL REFERENCES leave_types(id) ON DELETE RESTRICT, start_date date NOT NULL, end_date date NOT NULL, total_days numeric NOT NULL CHECK(total_days>0), reason text, status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','cancelled')), reviewed_by uuid REFERENCES user_accounts(id) ON DELETE SET NULL, reviewed_at timestamptz, review_note text, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), CHECK(end_date>=start_date));
-CREATE INDEX IF NOT EXISTS idx_leave_requests_org_status_start ON leave_requests(organization_id,status,start_date);
-CREATE TABLE IF NOT EXISTS attendance_records(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, employee_id uuid NOT NULL REFERENCES employees(id) ON DELETE CASCADE, branch_id uuid REFERENCES branches(id) ON DELETE SET NULL, work_date date NOT NULL, check_in_at timestamptz, check_out_at timestamptz, check_in_latitude numeric, check_in_longitude numeric, check_out_latitude numeric, check_out_longitude numeric, status text NOT NULL DEFAULT 'present' CHECK(status IN ('present','late','absent','leave','offsite_pending')), note text, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,employee_id,work_date), CHECK(check_out_at IS NULL OR check_in_at IS NULL OR check_out_at>=check_in_at));
-CREATE INDEX IF NOT EXISTS idx_attendance_org_date ON attendance_records(organization_id,work_date);
-CREATE TABLE IF NOT EXISTS shift_templates(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, name text NOT NULL, start_time time NOT NULL, end_time time NOT NULL, break_minutes integer NOT NULL DEFAULT 60, is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now());
-CREATE TABLE IF NOT EXISTS shift_assignments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, employee_id uuid NOT NULL REFERENCES employees(id) ON DELETE CASCADE, branch_id uuid REFERENCES branches(id) ON DELETE SET NULL, shift_template_id uuid REFERENCES shift_templates(id) ON DELETE SET NULL, work_date date NOT NULL, custom_start_time time, custom_end_time time, is_day_off boolean NOT NULL DEFAULT false, note text, created_by uuid REFERENCES user_accounts(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(organization_id,employee_id,work_date));
+-- Preserve the initial empty scaffold tables if this script is applied over that first setup.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='branches' AND column_name='code')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='branches' AND column_name='branch_code') THEN
+    ALTER TABLE public.branches RENAME TO hrm_demo_v1_branches;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='leave_requests' AND column_name='leave_type_id')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='leave_requests' AND column_name='leave_type') THEN
+    ALTER TABLE public.leave_requests RENAME TO hrm_demo_v1_leave_requests;
+  END IF;
+END $$;
+CREATE TABLE IF NOT EXISTS public.branches (
+ id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ branch_code text NOT NULL UNIQUE,
+ branch_name text NOT NULL,
+ lat double precision,
+ lng double precision,
+ radius_meters integer NOT NULL DEFAULT 150 CHECK (radius_meters > 0),
+ is_active boolean NOT NULL DEFAULT true,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.users (
+ id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ employee_code text NOT NULL UNIQUE,
+ username text NOT NULL UNIQUE,
+ password_hash text NOT NULL,
+ full_name text NOT NULL,
+ role text NOT NULL DEFAULT 'staff' CHECK (role IN ('owner','admin','branch_manager','supervisor','staff')),
+ department text NOT NULL DEFAULT 'ทั่วไป',
+ branch_id integer REFERENCES public.branches(id) ON DELETE SET NULL,
+ base_salary numeric(12,2) NOT NULL DEFAULT 0,
+ commission_per_part numeric(12,2) NOT NULL DEFAULT 0,
+ is_active boolean NOT NULL DEFAULT true,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.attendance (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ work_date date NOT NULL,
+ user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ branch_id integer REFERENCES public.branches(id) ON DELETE SET NULL,
+ check_in_at timestamptz,
+ check_out_at timestamptz,
+ status text NOT NULL DEFAULT 'absent',
+ check_in_lat double precision,
+ check_in_lng double precision,
+ check_out_lat double precision,
+ check_out_lng double precision,
+ distance_meters integer,
+ location_status text,
+ entry_mode text,
+ reason text,
+ device_id text,
+ approved_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(work_date,user_id)
+);
+CREATE INDEX IF NOT EXISTS attendance_work_date_idx ON public.attendance(work_date);
+CREATE INDEX IF NOT EXISTS attendance_branch_work_date_idx ON public.attendance(branch_id,work_date);
+CREATE TABLE IF NOT EXISTS public.leave_requests (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ branch_id integer REFERENCES public.branches(id) ON DELETE SET NULL,
+ leave_type text NOT NULL,
+ start_date date NOT NULL,
+ end_date date NOT NULL CHECK(end_date>=start_date),
+ reason text,
+ status text NOT NULL DEFAULT 'pending',
+ created_at timestamptz NOT NULL DEFAULT now(),
+ approved_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+ approved_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS leave_requests_status_branch_idx ON public.leave_requests(status,branch_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS public.holidays (
+ id integer GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ title text NOT NULL,
+ holiday_date date NOT NULL,
+ branch_id integer REFERENCES public.branches(id) ON DELETE CASCADE,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS holidays_date_branch_idx ON public.holidays(holiday_date,branch_id);
+CREATE TABLE IF NOT EXISTS public.login_audit_logs (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ username text NOT NULL,
+ device_id text,
+ user_agent text NOT NULL DEFAULT 'unknown',
+ ip_address text NOT NULL DEFAULT 'unknown',
+ logged_in_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_audit_logs_user_date_idx ON public.login_audit_logs(user_id,logged_in_at DESC);
+CREATE TABLE IF NOT EXISTS public.attendance_change_log (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ attendance_id bigint NOT NULL REFERENCES public.attendance(id) ON DELETE CASCADE,
+ changed_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+ reason text NOT NULL,
+ before_record jsonb,
+ after_record jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS attendance_change_log_attendance_idx ON public.attendance_change_log(attendance_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS public.attendance_checkin_attempts (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ work_date date NOT NULL,
+ attempted_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.outside_checkin_requests (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ branch_id integer NOT NULL REFERENCES public.branches(id) ON DELETE CASCADE,
+ work_date date NOT NULL,
+ requested_at timestamptz NOT NULL DEFAULT now(),
+ lat double precision NOT NULL,
+ lng double precision NOT NULL,
+ distance_meters numeric NOT NULL,
+ radius_meters integer NOT NULL CHECK(radius_meters>0),
+ reason text NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 500),
+ device_id text,
+ state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','approved','rejected')),
+ reviewed_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+ reviewed_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS outside_checkin_one_pending_per_day ON public.outside_checkin_requests(user_id,work_date) WHERE state='pending';
+CREATE INDEX IF NOT EXISTS outside_checkin_branch_review_idx ON public.outside_checkin_requests(branch_id,state,requested_at DESC);
+CREATE TABLE IF NOT EXISTS public.hr_employment (
+ user_id integer PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
+ started_on date NOT NULL,
+ ended_on date CHECK(ended_on>=started_on),
+ employment_type text NOT NULL CHECK(employment_type IN ('monthly','daily','other')),
+ licence_expires_on date,
+ document_expires_on date
+);
+CREATE TABLE IF NOT EXISTS public.hr_shift_assignments (
+ id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ branch_id integer NOT NULL REFERENCES public.branches(id) ON DELETE CASCADE,
+ user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ work_date date NOT NULL,
+ starts_at time NOT NULL,
+ ends_at time NOT NULL,
+ ends_next_day boolean NOT NULL DEFAULT false,
+ break_minutes integer NOT NULL DEFAULT 60 CHECK(break_minutes BETWEEN 0 AND 720),
+ late_grace_minutes integer NOT NULL DEFAULT 5 CHECK(late_grace_minutes BETWEEN 0 AND 120),
+ is_day_off boolean NOT NULL DEFAULT false,
+ created_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ CHECK ((EXTRACT(EPOCH FROM (ends_at-starts_at))::integer + CASE WHEN ends_next_day THEN 86400 ELSE 0 END) BETWEEN 1 AND 86400),
+ UNIQUE(branch_id,user_id,work_date)
+);
+CREATE INDEX IF NOT EXISTS hr_shift_assignments_branch_date_idx ON public.hr_shift_assignments(branch_id,work_date);
+CREATE INDEX IF NOT EXISTS hr_shift_assignments_user_date_idx ON public.hr_shift_assignments(user_id,work_date);
+CREATE TABLE IF NOT EXISTS public.hr_work_schedules (
+ id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ branch_id integer NOT NULL REFERENCES public.branches(id) ON DELETE CASCADE,
+ user_id integer REFERENCES public.users(id) ON DELETE CASCADE,
+ effective_from date NOT NULL,
+ starts_at time NOT NULL,
+ ends_at time NOT NULL CHECK(ends_at<>starts_at),
+ weekdays integer[] NOT NULL CHECK(cardinality(weekdays)>0 AND weekdays<@ARRAY[1,2,3,4,5,6,7]),
+ break_minutes integer NOT NULL CHECK(break_minutes BETWEEN 0 AND 720),
+ late_grace_minutes integer NOT NULL CHECK(late_grace_minutes BETWEEN 0 AND 120),
+ UNIQUE NULLS NOT DISTINCT(branch_id,user_id,effective_from)
+);
+CREATE TABLE IF NOT EXISTS public.hr_overtime (
+ id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ branch_id integer NOT NULL REFERENCES public.branches(id) ON DELETE CASCADE,
+ work_date date NOT NULL,
+ requested_start timestamptz NOT NULL,
+ requested_end timestamptz NOT NULL CHECK(requested_end>requested_start),
+ reason text NOT NULL,
+ shift_start timestamptz,
+ shift_end timestamptz,
+ approved_start timestamptz,
+ approved_end timestamptz,
+ break_minutes integer NOT NULL DEFAULT 0 CHECK(break_minutes>=0),
+ state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','approved','rejected','canceled')),
+ review_note text,
+ reviewed_by integer REFERENCES public.users(id) ON DELETE SET NULL,
+ reviewed_at timestamptz,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS hr_overtime_history_idx ON public.hr_overtime(branch_id,work_date);
+CREATE INDEX IF NOT EXISTS hr_overtime_user_idx ON public.hr_overtime(user_id,work_date);

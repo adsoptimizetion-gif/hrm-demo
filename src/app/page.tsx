@@ -1,36 +1,199 @@
 "use client";
-import {FormEvent,useCallback,useEffect,useState} from "react";
-import {Building2,CalendarCheck,Clock3,LogOut,Plus,Users} from "lucide-react";
-type User={id:string;organization_id:string;employee_id:string|null;email:string;role:string;first_name:string;last_name:string;branch_id:string|null};
-type RecordRow={id:string;work_date:string;check_in_at:string|null;check_out_at:string|null;status:string;employee_code:string;first_name:string;last_name:string;branch_name:string|null};
-type LeaveRow={id:string;start_date:string;end_date:string;total_days:string;reason:string|null;status:string;leave_type:string;first_name:string;last_name:string;employee_code:string};
-const admin=(u:User|null)=>!!u&&["owner","admin","hr"].includes(u.role);
-const dateLabel=(d:string)=>new Date(d+"T00:00:00").toLocaleDateString("th-TH",{dateStyle:"medium"});
-const timeLabel=(d:string|null)=>d?new Date(d).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"}):"—";
-export default function Home(){
- const [configured,setConfigured]=useState<boolean|null>(null),[user,setUser]=useState<User|null>(null),[tab,setTab]=useState("overview"),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [records,setRecords]=useState<RecordRow[]>([]),[leaves,setLeaves]=useState<LeaveRow[]>([]),[employees,setEmployees]=useState<Record<string,unknown>[]>([]),[branches,setBranches]=useState<Record<string,unknown>[]>([]),[departments,setDepartments]=useState<Record<string,unknown>[]>([]);
- const [login,setLogin]=useState({email:"",password:""}),[setup,setSetup]=useState({secret:"",organization:"",firstName:"",lastName:"",email:"",password:""});
- const [employee,setEmployee]=useState({employeeCode:"",firstName:"",lastName:"",email:"",password:"",role:"employee",branchId:"",departmentId:""});
- const [leave,setLeave]=useState({leaveTypeId:"",startDate:"",endDate:"",totalDays:"1",reason:""}),[leaveTypes,setLeaveTypes]=useState<Record<string,string>[]>([]);
- const [setting,setSetting]=useState({kind:"branch",code:"",name:"",branchId:""});
- const [busy,setBusy]=useState(false);
- const call=useCallback(async(url:string,init?:RequestInit)=>{const r=await fetch(url,{...init,headers:{"Content-Type":"application/json",...init?.headers}});const d=await r.json();if(!r.ok)throw new Error(d.error||"เกิดข้อผิดพลาด");return d;},[]);
- const load=useCallback(async(u:User)=>{const [a,l]=await Promise.all([call("/api/attendance"),call("/api/leave")]);setRecords(a.records||[]);setLeaves(l.requests||[]);setLeaveTypes(l.types||[]);if(admin(u)){const [e,s]=await Promise.all([call("/api/employees"),call("/api/settings")]);setEmployees(e.employees||[]);setBranches(s.branches||[]);setDepartments(s.departments||[]);}},[call]);
- useEffect(()=>{(async()=>{try{const c=await call("/api/setup");setConfigured(!c.configured);const s=await call("/api/auth/session");if(s.user){setUser(s.user);await load(s.user);}}catch(e){setError((e as Error).message);}})();},[call,load]);
- async function submit(e:FormEvent,endpoint:string,payload:unknown,done?:()=>void){e.preventDefault();setError("");setNotice("");setBusy(true);try{await call(endpoint,{method:"POST",body:JSON.stringify(payload)});done?.();setNotice("บันทึกเรียบร้อย");if(user)await load(user);}catch(x){setError((x as Error).message);}finally{setBusy(false);}}
- async function doLogin(e:FormEvent){await submit(e,"/api/auth/login",login,()=>{});try{const x=await call("/api/auth/session");setUser(x.user);await load(x.user);}catch(x){setError((x as Error).message);}}
- async function review(id:string,status:string){try{await call("/api/leave",{method:"PATCH",body:JSON.stringify({id,status})});if(user)await load(user);}catch(e){setError((e as Error).message);}}
- if(configured===null)return <div className="min-h-screen grid place-items-center text-slate-500">กำลังโหลดระบบ HR…</div>;
- if(!configured)return <main className="min-h-screen grid place-items-center p-5"><form onSubmit={e=>submit(e,"/api/setup",setup,()=>setConfigured(true))} className="card w-full max-w-xl space-y-4"><div className="text-xs font-bold uppercase tracking-[.2em] text-blue-700">HRM · First setup</div><h1 className="text-3xl font-bold">ตั้งค่าระบบ HR</h1><p className="text-slate-500">สร้างองค์กรและบัญชีเจ้าของระบบคนแรก</p>{field("Bootstrap Secret",setup.secret,v=>setSetup({...setup,secret:v}),"password")}{field("ชื่อองค์กร",setup.organization,v=>setSetup({...setup,organization:v}))}{field("ชื่อ",setup.firstName,v=>setSetup({...setup,firstName:v}))}{field("นามสกุล",setup.lastName,v=>setSetup({...setup,lastName:v}))}{field("อีเมล",setup.email,v=>setSetup({...setup,email:v}))}{field("รหัสผ่าน (อย่างน้อย 10 ตัว)",setup.password,v=>setSetup({...setup,password:v}),"password")}<button disabled={busy} className="btn-primary w-full">สร้างระบบ</button>{error&&<p className="text-red-600">{error}</p>}</form></main>;
- if(!user)return <main className="min-h-screen grid place-items-center p-5"><form onSubmit={doLogin} className="card w-full max-w-md space-y-4"><div className="flex items-center gap-3"><div className="rounded-xl bg-blue-700 p-3 text-white"><Users/></div><div><div className="text-xs font-bold uppercase tracking-[.2em] text-blue-700">HRM DEMO</div><h1 className="text-2xl font-bold">เข้าสู่ระบบ</h1></div></div>{field("อีเมล",login.email,v=>setLogin({...login,email:v}))}{field("รหัสผ่าน",login.password,v=>setLogin({...login,password:v}),"password")}<button disabled={busy} className="btn-primary w-full">เข้าสู่ระบบ</button>{error&&<p className="text-red-600">{error}</p>}</form></main>;
- const pages=["overview","attendance","leave",...(admin(user)?["people","settings"]:[])];
- const title:Record<string,string>={overview:"ภาพรวม HR",attendance:"ลงเวลา",leave:"การลา",people:"พนักงาน",settings:"ตั้งค่าองค์กร"};
- return <div className="min-h-screen"><header className="bg-slate-950 text-white"><div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4"><div className="flex items-center gap-3"><Building2 className="text-blue-300"/><div><div className="font-bold">HRM Demo</div><div className="text-xs text-slate-300">{user.first_name} {user.last_name} · {user.role}</div></div></div><button className="rounded-lg px-3 py-2 hover:bg-white/10" onClick={async()=>{await call("/api/auth/logout",{method:"POST"});setUser(null);}}>ออกจากระบบ <LogOut className="inline h-4 w-4"/></button></div></header><div className="mx-auto max-w-7xl px-5 pt-5"><nav className="flex gap-2 overflow-auto">{pages.map(x=><button key={x} onClick={()=>setTab(x)} className={tab===x?"tab tab-active":"tab"}>{title[x]}</button>)}</nav>{error&&<div className="my-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}{notice&&<div className="my-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">{notice}</div>}
- {tab==="overview"&&<section className="grid gap-4 py-6 sm:grid-cols-3"><div className="card"><Clock3 className="text-blue-700"/><p className="mt-3 text-sm text-slate-500">รายการลงเวลา</p><b className="text-3xl">{records.length}</b></div><div className="card"><CalendarCheck className="text-blue-700"/><p className="mt-3 text-sm text-slate-500">คำขอลาที่ยื่น</p><b className="text-3xl">{leaves.length}</b></div>{admin(user)&&<div className="card"><Users className="text-blue-700"/><p className="mt-3 text-sm text-slate-500">พนักงาน</p><b className="text-3xl">{employees.length}</b></div>}<div className="card sm:col-span-3"><h2 className="mb-2 text-lg font-bold">ระบบ HR พร้อมใช้งาน</h2><p className="text-slate-600">จัดการพนักงาน ลงเวลา ยื่นและอนุมัติการลา จากเมนูด้านบน</p></div></section>}
- {tab==="attendance"&&<section className="grid gap-4 py-6 lg:grid-cols-[320px_1fr]"><div className="card"><h2 className="mb-4 text-lg font-bold">ลงเวลาวันนี้</h2><div className="grid gap-3"><button className="btn-primary" onClick={async()=>{try{await call("/api/attendance",{method:"POST",body:JSON.stringify({action:"check-in"})});await load(user);}catch(e){setError((e as Error).message);}}}>เช็กอิน</button><button className="btn-secondary" onClick={async()=>{try{await call("/api/attendance",{method:"POST",body:JSON.stringify({action:"check-out"})});await load(user);}catch(e){setError((e as Error).message);}}}>เช็กเอาต์</button></div><p className="mt-3 text-xs text-slate-500">การบันทึกผูกกับวันที่และพนักงานในบัญชีนี้</p></div><div className="card"><h2 className="mb-4 text-lg font-bold">ประวัติลงเวลา</h2><div className="overflow-auto"><table><thead><tr><th>วันที่</th><th>พนักงาน</th><th>เข้า</th><th>ออก</th><th>สาขา</th></tr></thead><tbody>{records.map(r=><tr key={r.id}><td>{dateLabel(r.work_date)}</td><td>{r.first_name} {r.last_name}</td><td>{timeLabel(r.check_in_at)}</td><td>{timeLabel(r.check_out_at)}</td><td>{r.branch_name||"—"}</td></tr>)}</tbody></table></div></div></section>}
- {tab==="leave"&&<section className="grid gap-4 py-6 lg:grid-cols-[320px_1fr]"><form onSubmit={e=>submit(e,"/api/leave",leave,()=>setLeave({...leave,reason:""}))} className="card space-y-3"><h2 className="text-lg font-bold">ยื่นคำขอลา</h2><label>ประเภทการลา<select className="input" value={leave.leaveTypeId} onChange={e=>setLeave({...leave,leaveTypeId:e.target.value})}><option value="">เลือกประเภท</option>{leaveTypes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>{field("วันเริ่มต้น",leave.startDate,v=>setLeave({...leave,startDate:v}),"date")}{field("วันสิ้นสุด",leave.endDate,v=>setLeave({...leave,endDate:v}),"date")}{field("จำนวนวัน",leave.totalDays,v=>setLeave({...leave,totalDays:v}),"number")}<label>เหตุผล<textarea className="input" rows={3} value={leave.reason} onChange={e=>setLeave({...leave,reason:e.target.value})}/></label><button className="btn-primary w-full">ส่งคำขอ</button></form><div className="card"><h2 className="mb-4 text-lg font-bold">คำขอลา</h2><div className="space-y-3">{leaves.map(l=><article key={l.id} className="rounded-xl border p-4"><div className="flex flex-wrap justify-between gap-3"><b>{l.first_name} {l.last_name} · {l.leave_type}</b><span className="text-sm">{l.status}</span></div><div className="mt-1 text-sm text-slate-600">{dateLabel(l.start_date)} – {dateLabel(l.end_date)} · {l.total_days} วัน</div>{l.reason&&<p className="mt-2 text-sm">{l.reason}</p>}{admin(user)&&l.status==="pending"&&<div className="mt-3 flex gap-2"><button className="btn-primary" onClick={()=>review(l.id,"approved")}>อนุมัติ</button><button className="btn-secondary" onClick={()=>review(l.id,"rejected")}>ไม่อนุมัติ</button></div>}</article>)}</div></div></section>}
- {tab==="people"&&admin(user)&&<section className="grid gap-4 py-6 lg:grid-cols-[350px_1fr]"><form onSubmit={e=>submit(e,"/api/employees",employee,()=>setEmployee({...employee,employeeCode:"",firstName:"",lastName:"",email:"",password:""}))} className="card space-y-3"><h2 className="text-lg font-bold">เพิ่มพนักงานและบัญชี</h2>{field("รหัสพนักงาน",employee.employeeCode,v=>setEmployee({...employee,employeeCode:v}))}{field("ชื่อ",employee.firstName,v=>setEmployee({...employee,firstName:v}))}{field("นามสกุล",employee.lastName,v=>setEmployee({...employee,lastName:v}))}{field("อีเมล",employee.email,v=>setEmployee({...employee,email:v}))}{field("รหัสผ่านชั่วคราว 10 ตัวขึ้นไป",employee.password,v=>setEmployee({...employee,password:v}),"password")}<label>สิทธิ์<select className="input" value={employee.role} onChange={e=>setEmployee({...employee,role:e.target.value})}>{["employee","manager","hr","admin"].map(x=><option key={x}>{x}</option>)}</select></label><label>สาขา<select className="input" value={employee.branchId} onChange={e=>setEmployee({...employee,branchId:e.target.value})}><option value="">ไม่ระบุ</option>{branches.map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>แผนก<select className="input" value={employee.departmentId} onChange={e=>setEmployee({...employee,departmentId:e.target.value})}><option value="">ไม่ระบุ</option>{departments.map((d:any)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><button className="btn-primary w-full"><Plus className="inline h-4 w-4"/> เพิ่มพนักงาน</button></form><div className="card"><h2 className="mb-4 text-lg font-bold">รายชื่อพนักงาน</h2><div className="overflow-auto"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>อีเมล</th><th>แผนก</th><th>สาขา</th><th>สถานะ</th></tr></thead><tbody>{employees.map((e:any)=><tr key={e.id}><td>{e.employee_code}</td><td>{e.first_name} {e.last_name}</td><td>{e.email}</td><td>{e.department_name||"—"}</td><td>{e.branch_name||"—"}</td><td>{e.employment_status}</td></tr>)}</tbody></table></div></div></section>}
- {tab==="settings"&&admin(user)&&<section className="grid gap-4 py-6 md:grid-cols-2"><form className="card space-y-3" onSubmit={e=>submit(e,"/api/settings",{...setting,kind:"branch"},()=>setSetting({...setting,code:"",name:""}))}><h2 className="text-lg font-bold">เพิ่มสาขา</h2>{field("รหัสสาขา",setting.code,v=>setSetting({...setting,code:v}))}{field("ชื่อสาขา",setting.name,v=>setSetting({...setting,name:v}))}<button className="btn-primary">บันทึกสาขา</button><ul className="list-disc pl-5 text-sm">{branches.map((b:any)=><li key={b.id}>{b.code} · {b.name}</li>)}</ul></form><form className="card space-y-3" onSubmit={e=>submit(e,"/api/settings",{...setting,kind:"department"},()=>setSetting({...setting,code:"",name:""}))}><h2 className="text-lg font-bold">เพิ่มแผนก</h2>{field("รหัสแผนก",setting.code,v=>setSetting({...setting,code:v}))}{field("ชื่อแผนก",setting.name,v=>setSetting({...setting,name:v}))}<label>สาขา<select className="input" value={setting.branchId} onChange={e=>setSetting({...setting,branchId:e.target.value})}><option value="">ทุกสาขา</option>{branches.map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button className="btn-primary">บันทึกแผนก</button><ul className="list-disc pl-5 text-sm">{departments.map((d:any)=><li key={d.id}>{d.code} · {d.name}</li>)}</ul></form></section>}</div></div>;
+
+import React, { useCallback, useEffect, useState } from "react";
+import { Wrench, Users, ShieldCheck, Building2, LogOut, Lock, CheckCircle2 } from "lucide-react";
+import { AuthUser, Branch, ROLE_LABELS } from "@/lib/helpers";
+import AttendancePanel from "@/components/AttendancePanel";
+import AdminView from "@/components/AdminView";
+
+type MainMenu = "checkin" | "hr" | "admin";
+
+export default function HRMApp() {
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<string>("ALL");
+  const [activeMenu, setActiveMenu] = useState<MainMenu>("checkin");
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Login form
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/login");
+        const data = await res.json();
+        if (res.ok && data.user) {
+          setUser(data.user);
+          setBranches(data.branches || []);
+          const canSeeAll = ["owner", "admin"].includes(data.user.role);
+          setSelectedBranch(
+            canSeeAll ? "ALL" : String(data.user.branch_id || "")
+          );
+        }
+      } catch {
+        // ignore
+      } finally {
+        setCheckingAuth(false);
+      }
+    })();
+  }, []);
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError("");
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || "เข้าสู่ระบบไม่สำเร็จ");
+        return;
+      }
+      const profile = await fetch("/api/auth/login", { cache: "no-store" });
+      if (!profile.ok) {
+        setLoginError("โหลดบัญชีหรือสาขาไม่สำเร็จ กรุณาลองอีกครั้ง");
+        return;
+      }
+      const { user: signedInUser, branches: availableBranches } = await profile.json();
+      setUser(signedInUser);
+      setBranches(availableBranches);
+      const canSeeAll = ["owner", "admin"].includes(signedInUser.role);
+      setSelectedBranch(canSeeAll ? "ALL" : String(signedInUser.branch_id ?? ""));
+    } catch {
+      setLoginError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) throw new Error();
+    } catch {
+      notify("ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง");
+      return;
+    }
+    setActiveMenu("checkin");
+    setUser(null);
+    setUsername("");
+    setPassword("");
+  }
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8fafc]">
+        <div className="text-center">
+          <div className="w-12 h-12 rounded-2xl bg-[#122546] text-white flex items-center justify-center mx-auto mb-3 shadow-sm">
+            <Wrench className="w-6 h-6 animate-spin" />
+          </div>
+          <p className="text-sm font-medium text-slate-500">
+            กำลังเตรียมระบบ HRM...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // หน้าเข้าสู่ระบบ โทน Clean Corporate Blue & Aqua
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#f5f7fa] flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm w-full max-w-md overflow-hidden">
+          <div className="p-8 pb-6 text-center border-b border-slate-100">
+            <div className="w-14 h-14 bg-[#122546] text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <Wrench className="w-7 h-7" />
+            </div>
+            <h1 className="text-2xl font-bold tracking-wide text-slate-800">
+              HRM
+            </h1>
+            <p className="text-xs text-slate-400 mt-1">
+              เข้าสู่ระบบบริหารงานบุคคล
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="p-8 space-y-4">
+            {loginError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-600 text-xs px-4 py-2.5 rounded-xl font-semibold">
+                {loginError}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                ชื่อผู้ใช้ (Username)
+              </label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-[#122546] outline-none text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                รหัสผ่าน (Password)
+              </label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-[#122546] outline-none text-sm"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full py-3 bg-[#122546] hover:bg-[#20385e] text-white font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <Lock className="w-4 h-4" />
+              {loginLoading ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const isAdminOrOwner = user.role === "owner" || user.role === "admin";
+  const canManageHr = isAdminOrOwner || ["branch_manager", "supervisor"].includes(user.role);
+  const menus: { id: MainMenu; label: string; icon: React.ReactNode; visible: boolean }[] = [
+    { id: "checkin", label: "ลงเวลาของฉัน", icon: <Users className="w-4 h-4" />, visible: true },
+    { id: "hr", label: "จัดการ HR", icon: <Users className="w-4 h-4" />, visible: canManageHr },
+    { id: "admin", label: "แอดมินหลังบ้าน", icon: <ShieldCheck className="w-4 h-4" />, visible: isAdminOrOwner },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#f5f7fa] text-slate-800">
+      {toast && <div role="status" className="fixed bottom-5 right-5 z-[200] bg-[#122546] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-sm font-semibold"><CheckCircle2 className="w-4 h-4 text-[#122546] bg-white rounded-full shrink-0" /><span>{toast}</span></div>}
+      <header className="bg-[#122546] text-white sticky top-0 z-50 shadow-xs">
+        <div className="max-w-[1600px] mx-auto px-4 md:px-6 h-[64px] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3"><div className="bg-white/15 w-9 h-9 rounded-xl flex items-center justify-center"><Building2 className="w-5 h-5" /></div><div><h1 className="text-base md:text-lg font-bold tracking-wider leading-none">HRM</h1><p className="text-[11px] text-sky-100/80">ระบบบริหารงานบุคคล</p></div></div>
+          <div className="flex items-center gap-3"><div className="hidden sm:flex flex-col text-right border-l border-white/20 pl-3"><span className="text-sm font-bold leading-tight">{user.full_name}</span><span className="text-[11px] text-sky-100">{ROLE_LABELS[user.role]} · {user.branch_name || "ทุกสาขา"}</span></div><button onClick={handleLogout} aria-label="ออกจากระบบ" title="ออกจากระบบ" className="p-2 rounded-xl hover:bg-white/15 transition cursor-pointer"><LogOut className="w-4 h-4" /></button></div>
+        </div>
+        <div className="bg-white border-b border-slate-200 text-slate-600"><div className="max-w-[1600px] mx-auto px-4 md:px-6 flex items-center gap-1 overflow-x-auto">{menus.filter(m => m.visible).map(m => {const active = activeMenu === m.id; return <button key={m.id} onClick={() => setActiveMenu(m.id)} aria-current={active ? "page" : undefined} className={active ? "px-4 py-3 text-sm font-semibold flex items-center gap-2 whitespace-nowrap border-b-2 text-[#122546] border-[#122546] bg-sky-50/50" : "px-4 py-3 text-sm font-semibold flex items-center gap-2 whitespace-nowrap border-b-2 text-slate-600 border-transparent hover:text-[#122546] hover:bg-slate-50"}>{m.icon}<span>{m.label}</span></button>;})}</div></div>
+      </header>
+      <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 md:p-6">{activeMenu === "checkin" && <AttendancePanel key="personal" />}{activeMenu === "hr" && canManageHr && <AttendancePanel key="management" management />}{activeMenu === "admin" && isAdminOrOwner && <AdminView onBranchesChange={setBranches} notify={notify} />}</main>
+    </div>
+  );
 }
-function field(label:string,value:string,onChange:(value:string)=>void,type="text"){return <label className="block text-sm font-medium">{label}<input required className="input mt-1" type={type} value={value} onChange={e=>onChange(e.target.value)}/></label>}
