@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { getBangkokDate } from "@/lib/helpers";
+import { Building2, CalendarDays, CheckCircle2, Clock3, MapPin } from "lucide-react";
 import OvertimePanel from "@/components/OvertimePanel";
 import HrCalendar from "@/components/HrCalendar";
 import HrEmployment from "@/components/HrEmployment";
@@ -84,6 +85,13 @@ export default function AttendancePanel({ management = false }: { management?: b
   const [outside, setOutside] = useState<{ lat: number; lng: number; distance: number; radius: number; branch: string } | null>(null);
   const [outsideReason, setOutsideReason] = useState("");
   const [outsideBusy, setOutsideBusy] = useState(false);
+  const [clockNow, setClockNow] = useState<Date | null>(null);
+  useEffect(() => {
+    const updateClock = () => setClockNow(new Date());
+    updateClock();
+    const timer = window.setInterval(updateClock, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [tab, setTab] = useState("history");
   const [approvalCounts, setApprovalCounts] = useState({ leave: 0, outside: 0, overtime: 0 });
   useEffect(() => {
@@ -320,15 +328,73 @@ export default function AttendancePanel({ management = false }: { management?: b
     (!branch || String(row.branch_id) === branch) && (!employee || String(row.user_id) === employee);
   const sharedDevices = new Set(hrData.loginLogs.filter((log) => log.account_count > 1).map((log) => log.device_id));
   const monthly = (hrData.month === month ? hrData.monthly : []).filter(matches);
+  const todayDate = getBangkokDate();
+  const todayAttendance = hrData.myAttendance.find((row) => row.work_date.slice(0, 10) === todayDate);
+  const currentTime = clockNow
+    ? new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(clockNow)
+    : "--:--:--";
+  const currentDate = clockNow
+    ? new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(clockNow)
+    : "";
+
   return (
     <div className="space-y-5 pb-4">
-      {!management && <section id="mobile-checkin" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h2 className="font-semibold text-[#122546]">เช็กอินของฉัน · {hrData.branches.find((branch) => branch.id === hrData.currentUser.branch_id)?.branch_name ?? "ยังไม่ได้กำหนดสาขา"}</h2>
-      <div className="grid grid-cols-2 gap-2 sm:flex">
-        <button type="button" onClick={handleGpsCheckin} disabled={locating} className="min-h-12 rounded-xl bg-[#122546] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{locating ? "กำลังตรวจตำแหน่ง…" : "เช็กอินเข้างาน"}</button>
-        <button type="button" onClick={handleCheckout} className="min-h-12 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">เช็กเอาต์</button>
-      </div>
-      </section>}
+      {!management && (
+        <section id="mobile-checkin" className="scroll-mt-24 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="grid gap-4 p-4 sm:p-6 lg:grid-cols-[1.15fr_0.85fr]">
+            <div className="rounded-2xl bg-gradient-to-br from-blue-50 via-white to-slate-50 p-5 text-center sm:p-7">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#1764e8] shadow-sm">
+                <Clock3 className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-semibold text-slate-600">{currentDate}</p>
+              <p aria-live="off" className="mt-2 text-4xl font-bold tracking-tight text-[#122546] sm:text-5xl">{currentTime}</p>
+              <button
+                type="button"
+                onClick={handleGpsCheckin}
+                disabled={locating || Boolean(todayAttendance?.check_in_at)}
+                className="mt-5 flex min-h-[68px] w-full items-center justify-center gap-3 rounded-2xl bg-[#1764e8] px-5 py-4 text-lg font-bold text-white shadow-md shadow-blue-900/15 transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none"
+              >
+                <MapPin className="h-6 w-6 shrink-0" />
+                <span>{locating ? "กำลังตรวจตำแหน่ง…" : todayAttendance?.check_in_at ? `เช็กอินแล้ว · ${formatTime(todayAttendance.check_in_at)}` : "เช็กอินเข้างาน"}</span>
+              </button>
+              <p className="mt-3 flex items-center justify-center gap-2 text-xs text-slate-500">
+                <MapPin className="h-4 w-4 shrink-0" />
+                ตรวจสอบตำแหน่ง GPS เมื่อแตะเช็กอิน
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#122546]"><Building2 className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-500">สาขาที่สังกัด</p>
+                  <p className="mt-1 break-words font-semibold text-slate-800">{hrData.branches.find((item) => item.id === hrData.currentUser.branch_id)?.branch_name ?? "ยังไม่ได้กำหนดสาขา"}</p>
+                </div>
+              </div>
+              <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <p className="text-xs font-medium text-slate-500">เวลาเข้างานวันนี้</p>
+                  <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
+                    {todayAttendance?.check_in_at ? <><CheckCircle2 className="h-4 w-4 text-emerald-600" />{formatTime(todayAttendance.check_in_at)}</> : <><Clock3 className="h-4 w-4 text-slate-400" />ยังไม่ได้เช็กอิน</>}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <p className="text-xs font-medium text-slate-500">เวลาออกงาน</p>
+                  <p className="mt-1 font-semibold text-slate-800">{todayAttendance?.check_out_at ? formatTime(todayAttendance.check_out_at) : todayAttendance?.check_in_at ? "ยังไม่ได้เช็กเอาต์" : "—"}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={!todayAttendance?.check_in_at || Boolean(todayAttendance?.check_out_at)}
+                className="min-h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
+              >
+                เช็กเอาต์
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
       {message && <p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm">{message}</p>}
       {management && tab === "history" && <div className="flex flex-wrap gap-2">
         {["admin", "owner"].includes(hrData.currentUser.role) && <select aria-label="กรองสาขา" value={branch} onChange={(e) => { setBranch(e.target.value); setEmployee(""); }} className="rounded border p-2">
