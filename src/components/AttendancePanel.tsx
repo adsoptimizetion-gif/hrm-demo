@@ -321,12 +321,12 @@ export default function AttendancePanel({ management = false }: { management?: b
   const sharedDevices = new Set(hrData.loginLogs.filter((log) => log.account_count > 1).map((log) => log.device_id));
   const monthly = (hrData.month === month ? hrData.monthly : []).filter(matches);
   return (
-    <div className="space-y-5">
-      {!management && <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <div className="space-y-5 pb-4">
+      {!management && <section id="mobile-checkin" className="scroll-mt-24 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <h2 className="font-semibold text-[#122546]">เช็กอินของฉัน · {hrData.branches.find((branch) => branch.id === hrData.currentUser.branch_id)?.branch_name ?? "ยังไม่ได้กำหนดสาขา"}</h2>
       <div className="grid grid-cols-2 gap-2 sm:flex">
-        <button type="button" onClick={handleGpsCheckin} disabled={locating} className="rounded-lg bg-[#122546] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{locating ? "กำลังตรวจตำแหน่ง…" : "เช็กอินเข้างาน"}</button>
-        <button type="button" onClick={handleCheckout} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold">เช็กเอาต์</button>
+        <button type="button" onClick={handleGpsCheckin} disabled={locating} className="min-h-12 rounded-xl bg-[#122546] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{locating ? "กำลังตรวจตำแหน่ง…" : "เช็กอินเข้างาน"}</button>
+        <button type="button" onClick={handleCheckout} className="min-h-12 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">เช็กเอาต์</button>
       </div>
       </section>}
       {message && <p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm">{message}</p>}
@@ -339,7 +339,7 @@ export default function AttendancePanel({ management = false }: { management?: b
             <option key={id} value={id}>{name}</option>)}
         </select>
       </div>}
-      {(!management || tab === "history") && <section className="space-y-3 rounded-xl border bg-white p-5">
+      {(!management || tab === "history") && <section id={management ? undefined : "mobile-history"} className="scroll-mt-24 space-y-3 rounded-xl border bg-white p-4 sm:p-5">
         <h2 className="font-semibold">สรุปประจำเดือน{management ? " · คน-วัน" : ""}</h2>
         <input type="month" aria-label="เดือนสรุป" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rounded border p-2" />
         <div className="flex flex-wrap gap-2">{Object.entries(attendanceLabels).filter(([key]) => key !== "leave_pending").map(([key,label]) =>
@@ -349,7 +349,7 @@ export default function AttendancePanel({ management = false }: { management?: b
           <li key={row.id}><button type="button" className="underline" onClick={() => setDate(row.work_date)}>{row.work_date}</button>
             {" · "}{row.full_name} · {formatTime(row.check_in_at)} – {formatTime(row.check_out_at)}</li>)}</ul>}
       </section>}
-      {management && <nav aria-label="จัดการ HR" className="flex flex-wrap gap-2 rounded-xl border bg-white p-3">
+      {management && <nav aria-label="จัดการ HR" className="sticky top-[64px] z-30 -mx-3 flex flex-nowrap gap-2 overflow-x-auto border-y border-slate-200 bg-white/95 p-2 backdrop-blur sm:static sm:mx-0 sm:flex-wrap sm:rounded-xl sm:border sm:p-3">
         {[["history","วันนี้และประวัติ"],["leave","อนุมัติลา"],["manual","ลงเวลาด้วยมือ"],["radius","รัศมีเช็กอินสาขา"],["devices","Device ID"],["outside","เช็กอินนอกสถานที่"],["overtime","เวลาทำงานและ OT"],["calendar","ปฏิทิน"],["employment","พนักงาน"],["annual","รายงานประจำปี"]].map(([key,label]) =>
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
             className={`rounded-lg px-3 py-2 text-sm ${tab === key ? "bg-[#122546] text-white" : "bg-slate-50"}`}>{label}{key === "leave" && approvalCounts.leave > 0 && <span
@@ -447,9 +447,9 @@ export default function AttendancePanel({ management = false }: { management?: b
       {!management && <HrCalendar management={false} attendanceRevision={attendanceRevision} />}
         <div className="space-y-6">
           <section className="grid md:grid-cols-2 gap-6">
-            {!management && <form onSubmit={handleRequestLeave} className="bg-white p-5 rounded-xl shadow-sm space-y-3">
+            {!management && <form id="mobile-leave" onSubmit={handleRequestLeave} className="scroll-mt-24 bg-white p-4 sm:p-5 rounded-xl shadow-sm space-y-3">
               <h2 className="font-bold text-slate-800">ยื่นคำขอลางาน</h2>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <select
                   value={leaveType}
                   onChange={(e) => setLeaveType(e.target.value)}
