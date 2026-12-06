@@ -22,7 +22,10 @@ export async function GET() {
         u.username,
         u.full_name,
         u.role,
-        u.department,
+        COALESCE(d.name, u.department) AS department,
+        u.department_id,
+        u.position_id,
+        p.name AS position,
         u.branch_id,
         b.branch_name,
         u.base_salary,
@@ -30,10 +33,22 @@ export async function GET() {
         u.is_active
       FROM users u
       LEFT JOIN branches b ON b.id = u.branch_id
+      LEFT JOIN hrm_departments d ON d.id = u.department_id
+      LEFT JOIN hrm_positions p ON p.id = u.position_id
       ORDER BY u.id ASC
     `;
 
-    return NextResponse.json({ branches, users });
+    const departments = await sql`
+      SELECT id, name, is_active FROM hrm_departments ORDER BY name ASC
+    `;
+    const positions = await sql`
+      SELECT p.id, p.name, p.department_id, d.name AS department_name, p.is_active
+      FROM hrm_positions p
+      JOIN hrm_departments d ON d.id = p.department_id
+      ORDER BY d.name ASC, p.name ASC
+    `;
+
+    return NextResponse.json({ branches, users, departments, positions });
   } catch (err) {
     console.error("GET /api/admin error:", err);
     return NextResponse.json({ error: "โหลดข้อมูลแอดมินไม่สำเร็จ" }, { status: 500 });
@@ -95,7 +110,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ branch: created });
     }
 
-    // 2. บันทึก / แก้ไขยูเซอร์พนักงาน
+    if (body.action === "save_department") {
+      const id = body.id ? Number(body.id) : null;
+      const name = String(body.name || "").trim();
+      if (!name) return NextResponse.json({ error: "กรุณากรอกชื่อแผนก" }, { status: 400 });
+      const [department] = id
+        ? await sql`UPDATE hrm_departments SET name=${name}, is_active=true WHERE id=${id} RETURNING id, name, is_active`
+        : await sql`INSERT INTO hrm_departments (name) VALUES (${name}) ON CONFLICT (name) DO UPDATE SET is_active=true RETURNING id, name, is_active`;
+      return NextResponse.json({ department });
+    }
+
+    if (body.action === "save_position") {
+      const id = body.id ? Number(body.id) : null;
+      const name = String(body.name || "").trim();
+      const departmentId = Number(body.department_id);
+      if (!name || !departmentId) return NextResponse.json({ error: "กรุณากรอกชื่อตำแหน่งและเลือกแผนก" }, { status: 400 });
+      const [department] = await sql`SELECT id FROM hrm_departments WHERE id=${departmentId} AND is_active=true`;
+      if (!department) return NextResponse.json({ error: "ไม่พบแผนกที่เลือก" }, { status: 400 });
+      const [position] = id
+        ? await sql`UPDATE hrm_positions SET name=${name}, department_id=${departmentId}, is_active=true WHERE id=${id} RETURNING id, name, department_id, is_active`
+        : await sql`INSERT INTO hrm_positions (name, department_id) VALUES (${name}, ${departmentId}) ON CONFLICT (department_id, name) DO UPDATE SET is_active=true RETURNING id, name, department_id, is_active`;
+      return NextResponse.json({ position });
+    }
+
+    // บันทึก / แก้ไขยูเซอร์พนักงาน
     const id = body.id ? Number(body.id) : null;
     const employeeCode = String(body.employee_code || "").trim();
     const username = String(body.username || "").trim();
@@ -104,8 +142,16 @@ export async function POST(req: NextRequest) {
     const role = ["owner", "admin", "branch_manager", "supervisor", "staff"].includes(body.role)
       ? body.role
       : "staff";
-    const department = String(body.department || "ทั่วไป").trim();
+    const departmentId = body.department_id ? Number(body.department_id) : null;
+    const positionId = body.position_id ? Number(body.position_id) : null;
     const branchId = body.branch_id ? Number(body.branch_id) : null;
+    const departmentRow = departmentId ? (await sql`SELECT id, name FROM hrm_departments WHERE id=${departmentId} AND is_active=true`)[0] : null;
+    if (!departmentRow) return NextResponse.json({ error: "กรุณาเลือกแผนกที่ใช้งานอยู่" }, { status: 400 });
+    const department = departmentRow.name as string;
+    if (positionId) {
+      const position = (await sql`SELECT id FROM hrm_positions WHERE id=${positionId} AND department_id=${departmentId} AND is_active=true`)[0];
+      if (!position) return NextResponse.json({ error: "ตำแหน่งไม่ตรงกับแผนกที่เลือก" }, { status: 400 });
+    }
     const baseSalary = Number(body.base_salary || 0);
     const commissionPerPart = Number(body.commission_per_part || 0);
     const isActive = body.is_active !== false;
@@ -133,12 +179,14 @@ export async function POST(req: NextRequest) {
               full_name = ${fullName},
               role = ${role},
               department = ${department},
+              department_id = ${departmentId},
+              position_id = ${positionId},
               branch_id = ${branchId},
               base_salary = ${baseSalary},
               commission_per_part = ${commissionPerPart},
               is_active = ${isActive}
             WHERE id = ${id}
-            RETURNING id, employee_code, username, full_name, role, department, branch_id, is_active
+            RETURNING id, employee_code, username, full_name, role, department, department_id, position_id, branch_id, is_active
           `
         : await sql`
             UPDATE users
@@ -148,12 +196,14 @@ export async function POST(req: NextRequest) {
               full_name = ${fullName},
               role = ${role},
               department = ${department},
+              department_id = ${departmentId},
+              position_id = ${positionId},
               branch_id = ${branchId},
               base_salary = ${baseSalary},
               commission_per_part = ${commissionPerPart},
               is_active = ${isActive}
             WHERE id = ${id}
-            RETURNING id, employee_code, username, full_name, role, department, branch_id, is_active
+            RETURNING id, employee_code, username, full_name, role, department, department_id, position_id, branch_id, is_active
           `;
       return NextResponse.json({ user: updated });
     }
@@ -165,13 +215,13 @@ export async function POST(req: NextRequest) {
     const [created] = await sql`
       INSERT INTO users (
         employee_code, username, password_hash, full_name, role,
-        department, branch_id, base_salary, commission_per_part, is_active
+        department, department_id, position_id, branch_id, base_salary, commission_per_part, is_active
       )
       VALUES (
         ${employeeCode}, ${username}, ${passwordHash}, ${fullName}, ${role},
-        ${department}, ${branchId}, ${baseSalary}, ${commissionPerPart}, ${isActive}
+        ${department}, ${departmentId}, ${positionId}, ${branchId}, ${baseSalary}, ${commissionPerPart}, ${isActive}
       )
-      RETURNING id, employee_code, username, full_name, role, department, branch_id, is_active
+      RETURNING id, employee_code, username, full_name, role, department, department_id, position_id, branch_id, is_active
     `;
 
     return NextResponse.json({ user: created });
@@ -179,7 +229,7 @@ export async function POST(req: NextRequest) {
     console.error("POST /api/admin error:", err);
     const msg =
       err instanceof Error && err.message.includes("unique")
-        ? "รหัสพนักงาน, Username หรือรหัสสาขาซ้ำกับที่มีอยู่แล้ว"
+        ? "รหัสพนักงานหรือ Username ซ้ำกับที่มีอยู่แล้ว"
         : "บันทึกข้อมูลไม่สำเร็จ";
     return NextResponse.json({ error: msg }, { status: 400 });
   }

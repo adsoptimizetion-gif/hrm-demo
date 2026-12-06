@@ -10,8 +10,9 @@ import {
   ExternalLink,
   Pencil,
   Check,
+  Briefcase,
 } from "lucide-react";
-import { Branch, ROLE_LABELS, Role, STATIONS_12 } from "@/lib/helpers";
+import { Branch, ROLE_LABELS, Role } from "@/lib/helpers";
 
 interface AdminUserRow {
   id: number;
@@ -20,6 +21,9 @@ interface AdminUserRow {
   full_name: string;
   role: Role;
   department: string;
+  department_id: number | null;
+  position_id: number | null;
+  position?: string | null;
   branch_id: number | null;
   branch_name?: string;
   base_salary: number;
@@ -27,15 +31,23 @@ interface AdminUserRow {
   is_active: boolean;
 }
 
+interface DepartmentRow { id: number; name: string; is_active: boolean }
+interface PositionRow { id: number; name: string; department_id: number; department_name?: string; is_active: boolean }
+
 interface Props {
   onBranchesChange: (branches: Branch[]) => void;
   notify: (msg: string) => void;
 }
 
 export default function AdminView({ onBranchesChange, notify }: Props) {
-  const [subTab, setSubTab] = useState<"branches" | "users">("branches");
+  const [subTab, setSubTab] = useState<"branches" | "users" | "organization">("branches");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [departments, setDepartments] = useState<DepartmentRow[]>([]);
+  const [positions, setPositions] = useState<PositionRow[]>([]);
+  const [newDepartmentName, setNewDepartmentName] = useState("");
+  const [newPositionName, setNewPositionName] = useState("");
+  const [newPositionDepartment, setNewPositionDepartment] = useState("");
   const [loadingGps, setLoadingGps] = useState(false);
 
   // ฟอร์มสาขา + พิกัด Lat/Lng
@@ -56,7 +68,8 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
     password: "",
     full_name: "",
     role: "staff" as Role,
-    department: "01.เคาะ",
+    department_id: "",
+    position_id: "",
     branch_id: "",
     base_salary: "15000",
     commission_per_part: "300",
@@ -69,14 +82,22 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
       const data = await res.json();
       setBranches(data.branches || []);
       setUsers(data.users || []);
+      setDepartments(data.departments || []);
+      setPositions(data.positions || []);
       onBranchesChange(data.branches || []);
       if (!userForm.branch_id && data.branches?.[0]?.id) {
         setUserForm((prev) => ({ ...prev, branch_id: String(data.branches[0].id) }));
       }
+      if (!userForm.department_id && data.departments?.[0]?.id) {
+        setUserForm((prev) => ({ ...prev, department_id: String(data.departments[0].id) }));
+      }
+      if (!newPositionDepartment && data.departments?.[0]?.id) {
+        setNewPositionDepartment(String(data.departments[0].id));
+      }
     } catch {
       // ignore
     }
-  }, [onBranchesChange, userForm.branch_id]);
+  }, [onBranchesChange, userForm.branch_id, userForm.department_id, newPositionDepartment]);
 
   useEffect(() => {
     loadData();
@@ -128,6 +149,38 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
     loadData();
   }
 
+  async function handleSaveDepartment(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newDepartmentName.trim();
+    if (!name) return notify("กรุณากรอกชื่อแผนก");
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save_department", name }),
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.error || "เพิ่มแผนกไม่สำเร็จ");
+    notify(`เพิ่มแผนก ${data.department.name} เรียบร้อย`);
+    setNewDepartmentName("");
+    await loadData();
+  }
+
+  async function handleSavePosition(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newPositionName.trim();
+    if (!name || !newPositionDepartment) return notify("กรุณากรอกชื่อตำแหน่งและเลือกแผนก");
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save_position", name, department_id: newPositionDepartment }),
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.error || "เพิ่มตำแหน่งไม่สำเร็จ");
+    notify(`เพิ่มตำแหน่ง ${data.position.name} เรียบร้อย`);
+    setNewPositionName("");
+    await loadData();
+  }
+
   async function handleSaveUser(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/admin", {
@@ -146,7 +199,8 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
       password: "",
       full_name: "",
       role: "staff",
-      department: "01.เคาะ",
+      department_id: departments[0] ? String(departments[0].id) : "",
+      position_id: "",
       branch_id: String(branches[0]?.id || ""),
       base_salary: "15000",
       commission_per_part: "300",
@@ -157,7 +211,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
   return (
     <div className="space-y-6">
       {/* แถบสลับเมนูย่อยในหน้าแอดมิน */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-1.5 inline-flex flex-wrap gap-1.5 shadow-2xs">
+      <div aria-label="จัดการ HR" className="max-w-full bg-white rounded-2xl border border-slate-200/80 p-1.5 inline-flex flex-nowrap gap-1.5 overflow-x-auto shadow-2xs">
         <button
           onClick={() => setSubTab("branches")}
           className={`px-5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
@@ -179,6 +233,18 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
         >
           <Users className="w-4 h-4" />
           ตั้งยูเซอร์พนักงาน &amp; กำหนดสิทธิ์ ({users.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("organization")}
+          className={`min-h-11 rounded-xl px-4 py-2 text-sm font-semibold flex items-center gap-2 transition cursor-pointer ${
+            subTab === "organization"
+              ? "bg-[#122546] text-white shadow-xs"
+              : "text-slate-600 hover:bg-sky-50 hover:text-[#122546]"
+          }`}
+        >
+          <Briefcase className="w-4 h-4" />
+          แผนกและตำแหน่ง ({departments.length}/{positions.length})
         </button>
       </div>
 
@@ -203,7 +269,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
               <MapPin className="w-5 h-5 text-[#122546]" />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   รหัสสาขา
@@ -250,7 +316,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                     ละติจูด (Latitude)
@@ -481,19 +547,26 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
               </select>
 
               <select
-                value={userForm.department}
-                onChange={(e) =>
-                  setUserForm({ ...userForm, department: e.target.value })
-                }
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#122546] outline-none"
+                value={userForm.department_id}
+                onChange={(e) => setUserForm({ ...userForm, department_id: e.target.value, position_id: "" })}
+                required
+                aria-label="แผนกพนักงาน"
+                className="min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#122546] outline-none"
               >
-                <option value="บริหาร">บริหาร / ธุรการ</option>
-                <option value="SA">SA รับรถ</option>
-                <option value="คลังอะไหล่">คลังอะไหล่</option>
-                {STATIONS_12.map((st) => (
-                  <option key={st} value={st}>
-                    สถานี {st}
-                  </option>
+                <option value="">เลือกแผนก</option>
+                {departments.filter((department) => department.is_active).map((department) => (
+                  <option key={department.id} value={String(department.id)}>{department.name}</option>
+                ))}
+              </select>
+              <select
+                value={userForm.position_id}
+                onChange={(e) => setUserForm({ ...userForm, position_id: e.target.value })}
+                aria-label="ตำแหน่งพนักงาน"
+                className="min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-[#122546] outline-none"
+              >
+                <option value="">ไม่ระบุตำแหน่ง</option>
+                {positions.filter((position) => String(position.department_id) === userForm.department_id && position.is_active).map((position) => (
+                  <option key={position.id} value={String(position.id)}>{position.name}</option>
                 ))}
               </select>
 
@@ -529,7 +602,8 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                         password: "",
                         full_name: "",
                         role: "staff",
-                        department: "01.เคาะ",
+                        department_id: departments[0] ? String(departments[0].id) : "",
+                        position_id: "",
                         branch_id: String(branches[0]?.id || ""),
                         base_salary: "15000",
                         commission_per_part: "300",
@@ -574,7 +648,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600">
-                        {u.department}
+                        {u.department} / {u.position || "ไม่ระบุ"}
                       </td>
                       <td className="py-3.5 px-4 text-xs font-medium text-slate-700">
                         {u.branch_name || "-"}
@@ -589,7 +663,8 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                               password: "",
                               full_name: u.full_name,
                               role: u.role,
-                              department: u.department,
+                              department_id: String(u.department_id || departments[0]?.id || ""),
+                              position_id: String(u.position_id || ""),
                               branch_id: String(u.branch_id || ""),
                               base_salary: String(u.base_salary || 0),
                               commission_per_part: String(
@@ -608,6 +683,85 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
               </table>
             </div>
           </div>
+        </div>
+      )}
+      {subTab === "organization" && (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#122546]">จัดการแผนก</h2>
+                <p className="mt-1 text-sm text-slate-500">เพิ่มแผนกที่ใช้จัดกลุ่มพนักงานในองค์กร</p>
+              </div>
+              <Building2 className="h-5 w-5 text-[#1764e8]" />
+            </div>
+            <form onSubmit={handleSaveDepartment} className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row">
+              <input
+                value={newDepartmentName}
+                onChange={(e) => setNewDepartmentName(e.target.value)}
+                placeholder="เช่น ฝ่ายบุคคล, แผนกช่างสี"
+                aria-label="ชื่อแผนกใหม่"
+                className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+              <button type="submit" className="min-h-11 rounded-xl bg-[#122546] px-5 py-2 text-sm font-semibold text-white hover:bg-[#20385e]">
+                เพิ่มแผนก
+              </button>
+            </form>
+            <ul className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200">
+              {departments.map((department) => (
+                <li key={department.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+                  <span className="font-medium text-slate-800">{department.name}</span>
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1764e8]">ใช้งาน</span>
+                </li>
+              ))}
+              {departments.length === 0 && <li className="px-4 py-6 text-sm text-slate-500">ยังไม่มีแผนก</li>}
+            </ul>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#122546]">จัดการตำแหน่ง</h2>
+                <p className="mt-1 text-sm text-slate-500">ตำแหน่งจะผูกอยู่กับแผนกที่เลือก</p>
+              </div>
+              <Briefcase className="h-5 w-5 text-[#1764e8]" />
+            </div>
+            <form onSubmit={handleSavePosition} className="space-y-3 rounded-2xl bg-slate-50 p-4">
+              <select
+                value={newPositionDepartment}
+                onChange={(e) => setNewPositionDepartment(e.target.value)}
+                aria-label="เลือกแผนกสำหรับตำแหน่ง"
+                required
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">เลือกแผนก</option>
+                {departments.filter((department) => department.is_active).map((department) => (
+                  <option key={department.id} value={String(department.id)}>{department.name}</option>
+                ))}
+              </select>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input
+                  value={newPositionName}
+                  onChange={(e) => setNewPositionName(e.target.value)}
+                  placeholder="เช่น HR Officer, หัวหน้าช่าง"
+                  aria-label="ชื่อตำแหน่งใหม่"
+                  className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                />
+                <button type="submit" disabled={!departments.length} className="min-h-11 rounded-xl bg-[#122546] px-5 py-2 text-sm font-semibold text-white hover:bg-[#20385e] disabled:cursor-not-allowed disabled:opacity-50">
+                  เพิ่มตำแหน่ง
+                </button>
+              </div>
+            </form>
+            <ul className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200">
+              {positions.filter((position) => String(position.department_id) === newPositionDepartment).map((position) => (
+                <li key={position.id} className="flex min-h-12 items-center justify-between gap-3 px-4 py-3">
+                  <span className="font-medium text-slate-800">{position.name}</span>
+                  <span className="text-xs text-slate-500">{position.department_name}</span>
+                </li>
+              ))}
+              {!positions.some((position) => String(position.department_id) === newPositionDepartment) && <li className="px-4 py-6 text-sm text-slate-500">แผนกนี้ยังไม่มีตำแหน่ง</li>}
+            </ul>
+          </section>
         </div>
       )}
     </div>

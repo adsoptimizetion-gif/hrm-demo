@@ -2,8 +2,12 @@
 
 :root {
   color-scheme: light;
-  --background: #f5f7fa;
-  --foreground: #122546;
+  --background: #f4f7fb;
+  --foreground: #132644;
+  --surface: #ffffff;
+  --border: #e2e8f0;
+  --brand: #132644;
+  --accent: #1764e8;
 }
 
 @theme inline {
@@ -12,12 +16,95 @@
   --font-sans: var(--font-kanit);
 }
 
+html {
+  scroll-behavior: smooth;
+  background: var(--background);
+}
+
 body {
+  min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
-  outline: 2px solid #294e83;
+  outline: 2px solid #1764e8;
   outline-offset: 3px;
+}
+
+#hrm-main {
+  color: var(--foreground);
+}
+
+#hrm-main input,
+#hrm-main select,
+#hrm-main textarea,
+#hrm-main button {
+  font-family: inherit;
+}
+
+#hrm-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+#hrm-main select,
+#hrm-main textarea {
+  min-height: 44px;
+}
+
+#hrm-main input,
+#hrm-main select,
+#hrm-main textarea {
+  border-color: var(--border);
+  border-radius: 12px;
+}
+
+#hrm-main input:focus,
+#hrm-main select:focus,
+#hrm-main textarea:focus {
+  border-color: #1764e8;
+  box-shadow: 0 0 0 3px rgb(23 100 232 / 12%);
+  outline: none;
+}
+
+#hrm-main button {
+  touch-action: manipulation;
+}
+
+#hrm-main [aria-label="จัดการ HR"] {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+#hrm-main [aria-label="จัดการ HR"]::-webkit-scrollbar {
+  display: none;
+}
+
+#hrm-main [aria-label="จัดการ HR"] > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+#hrm-main table {
+  min-width: 680px;
+}
+
+@media (max-width: 639px) {
+  #hrm-main {
+    padding-top: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  #hrm-main section,
+  #hrm-main form {
+    scroll-margin-top: 16px;
+  }
+
+  #hrm-main .overflow-x-auto {
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 }
