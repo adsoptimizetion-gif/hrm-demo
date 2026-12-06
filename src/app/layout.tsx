@@ -9,8 +9,8 @@ const kanit = Kanit({
 });
 
 export const metadata: Metadata = {
-  title: "RepairOps — ระบบบริหารงานซ่อมและพนักงาน",
-  description: "ระบบจัดการคิวซ่อม 12 สถานี, เช็กอิน GPS, สต๊อกแยกสาขา และบริหารสิทธิ์",
+  title: "HRM — ระบบบริหารงานบุคคล",
+  description: "ระบบ HR สำหรับลงเวลา จัดการพนักงาน วันลา ตารางกะ และแอดมินหลังบ้าน",
 };
 
 export default function RootLayout({
