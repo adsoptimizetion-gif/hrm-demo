@@ -104,7 +104,7 @@ export default function OvertimePanel({ management }: { management: boolean }) {
   }
 
   const branch = schedule.branch || String(data?.branches[0]?.id || "");
-  return <section className="space-y-4 rounded-xl border bg-white p-5">
+  return <section id={!management ? "mobile-overtime" : undefined} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
     <h2 className="text-lg font-bold text-[#122546]">เวลาทำงานและ OT</h2>
     {message && <p role="status" className="rounded-lg bg-slate-100 p-3 text-sm">{message}</p>}
     {!data && !message && <p>กำลังโหลดข้อมูล…</p>}

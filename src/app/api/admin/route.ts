@@ -10,7 +10,7 @@ export async function GET() {
       return NextResponse.json({ error: "สงวนสิทธิ์สำหรับผู้ดูแลระบบ" }, { status: 403 });
     }
     const branches = await sql`
-      SELECT id, branch_code, branch_name, lat, lng, radius_meters, is_active
+      SELECT id, branch_code, branch_name, image_data, lat, lng, radius_meters, is_active
       FROM branches
       ORDER BY id ASC
     `;
@@ -21,6 +21,7 @@ export async function GET() {
         u.employee_code,
         u.username,
         u.full_name,
+        u.photo_data,
         u.role,
         COALESCE(d.name, u.department) AS department,
         u.department_id,
@@ -71,6 +72,8 @@ export async function POST(req: NextRequest) {
       const lat = body.lat !== "" && body.lat !== null ? Number(body.lat) : null;
       const lng = body.lng !== "" && body.lng !== null ? Number(body.lng) : null;
       const radiusMeters = Number(body.radius_meters || 1000);
+      const imageData = body.image_data ? String(body.image_data) : null;
+      if (imageData && (!/^data:image\/(jpeg|png|webp);base64,/.test(imageData) || imageData.length > 350_000)) return NextResponse.json({ error: "รูปสาขาต้องเป็น JPG, PNG หรือ WebP และมีขนาดไม่เกิน 250 KB" }, { status: 400 });
       const isActive = body.is_active !== false;
 
       if (!branchCode || !branchName) {
@@ -89,6 +92,7 @@ export async function POST(req: NextRequest) {
             lat = ${lat},
             lng = ${lng},
             radius_meters = ${radiusMeters},
+            image_data = ${imageData},
             is_active = ${isActive}
           WHERE id = ${id}
           RETURNING *
@@ -97,13 +101,14 @@ export async function POST(req: NextRequest) {
       }
 
       const [created] = await sql`
-        INSERT INTO branches (branch_code, branch_name, lat, lng, radius_meters, is_active)
-        VALUES (${branchCode}, ${branchName}, ${lat}, ${lng}, ${radiusMeters}, ${isActive})
+        INSERT INTO branches (branch_code, branch_name, image_data, lat, lng, radius_meters, is_active)
+        VALUES (${branchCode}, ${branchName}, ${imageData}, ${lat}, ${lng}, ${radiusMeters}, ${isActive})
         ON CONFLICT (branch_code) DO UPDATE SET
           branch_name = EXCLUDED.branch_name,
           lat = EXCLUDED.lat,
           lng = EXCLUDED.lng,
           radius_meters = EXCLUDED.radius_meters,
+          image_data = EXCLUDED.image_data,
           is_active = EXCLUDED.is_active
         RETURNING *
       `;
@@ -139,6 +144,8 @@ export async function POST(req: NextRequest) {
     const username = String(body.username || "").trim();
     const password = String(body.password || "").trim();
     const fullName = String(body.full_name || "").trim();
+    const photoData = body.photo_data ? String(body.photo_data) : null;
+    if (photoData && (!/^data:image\/(jpeg|png|webp);base64,/.test(photoData) || photoData.length > 350_000)) return NextResponse.json({ error: "รูปพนักงานต้องเป็น JPG, PNG หรือ WebP และมีขนาดไม่เกิน 250 KB" }, { status: 400 });
     const role = ["owner", "admin", "branch_manager", "supervisor", "staff"].includes(body.role)
       ? body.role
       : "staff";
@@ -177,6 +184,7 @@ export async function POST(req: NextRequest) {
               username = ${username},
               password_hash = ${passwordHash},
               full_name = ${fullName},
+              photo_data = ${photoData},
               role = ${role},
               department = ${department},
               department_id = ${departmentId},
@@ -194,6 +202,7 @@ export async function POST(req: NextRequest) {
               employee_code = ${employeeCode},
               username = ${username},
               full_name = ${fullName},
+              photo_data = ${photoData},
               role = ${role},
               department = ${department},
               department_id = ${departmentId},
@@ -214,11 +223,11 @@ export async function POST(req: NextRequest) {
 
     const [created] = await sql`
       INSERT INTO users (
-        employee_code, username, password_hash, full_name, role,
+        employee_code, username, password_hash, full_name, photo_data, role,
         department, department_id, position_id, branch_id, base_salary, commission_per_part, is_active
       )
       VALUES (
-        ${employeeCode}, ${username}, ${passwordHash}, ${fullName}, ${role},
+        ${employeeCode}, ${username}, ${passwordHash}, ${fullName}, ${photoData}, ${role},
         ${department}, ${departmentId}, ${positionId}, ${branchId}, ${baseSalary}, ${commissionPerPart}, ${isActive}
       )
       RETURNING id, employee_code, username, full_name, role, department, department_id, position_id, branch_id, is_active

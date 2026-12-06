@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { getBangkokDate } from "@/lib/helpers";
-import { Building2, CalendarDays, CheckCircle2, Clock3, MapPin } from "lucide-react";
+import { Building2, CalendarDays, CheckCircle2, Clock3, MapPin, UserRound, Users, CalendarCheck, ArrowRight } from "lucide-react";
 import OvertimePanel from "@/components/OvertimePanel";
 import HrCalendar from "@/components/HrCalendar";
 import HrEmployment from "@/components/HrEmployment";
@@ -15,9 +15,10 @@ interface BranchItem {
   lat: number;
   lng: number;
   radius_meters: number;
+  image_data?: string | null;
 }
 
-type MonthRow = { id: number; user_id: number; branch_id: number; full_name: string; work_date: string; check_in_at: string | null; check_out_at: string | null; status: string };
+type MonthRow = { id: number; user_id: number; branch_id: number; full_name: string; photo_data?: string | null; work_date: string; check_in_at: string | null; check_out_at: string | null; status: string };
 interface HrState {
   outsideRequests: { id: number; full_name: string; work_date: string; requested_at: string; distance_meters: number; radius_meters: number; reason: string; state: "pending" | "approved" | "rejected" }[];
   month: string;
@@ -25,10 +26,12 @@ interface HrState {
   currentUser: {
     id: number;
     username: string;
+    employee_code?: string;
     full_name: string;
     role: string;
     department: string;
     branch_id: number | null;
+    photo_data?: string | null;
   };
   canManage: boolean;
   date: string;
@@ -41,6 +44,7 @@ interface HrState {
     check_in_at: string | null;
     check_out_at: string | null;
     full_name: string;
+    photo_data?: string | null;
     status: string;
     entry_mode: string;
     distance_meters: number | null;
@@ -63,6 +67,7 @@ interface HrState {
     full_name: string;
     role: string;
     department: string;
+    photo_data?: string | null;
   }>;
   myAttendance: Array<{ id: number; work_date: string; check_in_at: string | null; check_out_at: string | null; status: string }>;
   loginLogs: Array<{
@@ -80,7 +85,7 @@ function formatTime(value: string | null) {
   return value ? bangkokTime.format(new Date(value)) : "—";
 }
 
-export default function AttendancePanel({ management = false }: { management?: boolean }) {
+export default function AttendancePanel({ management = false, navigationTab }: { management?: boolean; navigationTab?: string }) {
 
   const [outside, setOutside] = useState<{ lat: number; lng: number; distance: number; radius: number; branch: string } | null>(null);
   const [outsideReason, setOutsideReason] = useState("");
@@ -93,6 +98,7 @@ export default function AttendancePanel({ management = false }: { management?: b
     return () => window.clearInterval(timer);
   }, []);
   const [tab, setTab] = useState("history");
+  useEffect(() => { if (management && navigationTab) setTab(navigationTab); }, [management, navigationTab]);
   const [approvalCounts, setApprovalCounts] = useState({ leave: 0, outside: 0, overtime: 0 });
   useEffect(() => {
     if (!management) return;
@@ -330,6 +336,14 @@ export default function AttendancePanel({ management = false }: { management?: b
   const monthly = (hrData.month === month ? hrData.monthly : []).filter(matches);
   const todayDate = getBangkokDate();
   const todayAttendance = hrData.myAttendance.find((row) => row.work_date.slice(0, 10) === todayDate);
+  const teamRows = (hrData.attendance || []).filter((row) => !branch || String(row.branch_id) === branch);
+  const teamStats = {
+    present: teamRows.filter((row) => row.status === "present").length,
+    late: teamRows.filter((row) => row.status === "late").length,
+    absent: teamRows.filter((row) => row.status === "absent").length,
+    leave: teamRows.filter((row) => row.status === "leave" || row.status === "leave_pending").length,
+  };
+  const pendingLeaves = (hrData.leaveRequests || []).filter((row) => row.status === "pending").slice(0, 3);
   const currentTime = clockNow
     ? new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(clockNow)
     : "--:--:--";
@@ -339,6 +353,19 @@ export default function AttendancePanel({ management = false }: { management?: b
 
   return (
     <div className="space-y-5 pb-4">
+      {!management && (
+        <section id="mobile-profile" className="flex items-center gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-blue-100 text-blue-800 ring-1 ring-blue-100">
+            {hrData.currentUser.photo_data ? <img src={hrData.currentUser.photo_data} alt={hrData.currentUser.full_name} className="h-full w-full object-cover" /> : <UserRound className="h-8 w-8" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-slate-500">สวัสดี, วันนี้ทำงานราบรื่นนะครับ</p>
+            <h1 className="mt-0.5 truncate text-xl font-bold tracking-tight text-[#122546]">{hrData.currentUser.full_name}</h1>
+            <p className="mt-0.5 text-xs text-slate-500">{hrData.currentUser.employee_code || hrData.currentUser.username} · {hrData.currentUser.department}</p>
+          </div>
+          <div className="hidden h-10 w-10 place-items-center rounded-xl bg-slate-50 text-[#1764e8] sm:grid"><ArrowRight className="h-5 w-5" /></div>
+        </section>
+      )}
       {!management && (
         <section id="mobile-checkin" className="scroll-mt-24 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="grid gap-4 p-4 sm:p-6 lg:grid-cols-[1.15fr_0.85fr]">
@@ -365,7 +392,7 @@ export default function AttendancePanel({ management = false }: { management?: b
 
             <div className="flex flex-col gap-3">
               <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#122546]"><Building2 className="h-5 w-5" /></span>
+                <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-blue-50 text-[#1764e8]">{hrData.branches.find((item) => item.id === hrData.currentUser.branch_id)?.image_data ? <img src={hrData.branches.find((item) => item.id === hrData.currentUser.branch_id)?.image_data || ""} alt="" className="h-full w-full object-cover" /> : <Building2 className="h-5 w-5" />}</span>
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-slate-500">สาขาที่สังกัด</p>
                   <p className="mt-1 break-words font-semibold text-slate-800">{hrData.branches.find((item) => item.id === hrData.currentUser.branch_id)?.branch_name ?? "ยังไม่ได้กำหนดสาขา"}</p>
@@ -396,6 +423,18 @@ export default function AttendancePanel({ management = false }: { management?: b
         </section>
       )}
       {message && <p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm">{message}</p>}
+      {management && tab === "profile" && <section className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="bg-[#132644] p-6 text-white sm:p-8"><p className="text-sm text-blue-100">My Profile</p><h1 className="mt-1 text-2xl font-bold">ข้อมูลผู้ใช้งาน</h1></div>
+        <div className="-mt-2 flex flex-col items-center gap-4 p-6 sm:flex-row sm:p-8">
+          <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-3xl bg-blue-100 text-blue-800 ring-4 ring-white shadow">{hrData.currentUser.photo_data ? <img src={hrData.currentUser.photo_data} alt={hrData.currentUser.full_name} className="h-full w-full object-cover" /> : <UserRound className="h-11 w-11" />}</div>
+          <div className="text-center sm:text-left"><h2 className="text-xl font-bold text-[#132644]">{hrData.currentUser.full_name}</h2><p className="text-sm text-slate-500">{hrData.currentUser.employee_code || hrData.currentUser.username}</p><p className="mt-1 text-sm font-medium text-blue-700">{hrData.currentUser.department} · {hrData.currentUser.role}</p></div>
+        </div>
+        <div className="grid gap-3 px-6 pb-7 sm:grid-cols-2 sm:px-8"><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs text-slate-500">สาขา</p><div className="mt-2 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-blue-100 text-blue-700">{hrData.branches.find((b)=>b.id===hrData.currentUser.branch_id)?.image_data?<img src={hrData.branches.find((b)=>b.id===hrData.currentUser.branch_id)?.image_data||""} alt="" className="h-full w-full object-cover"/>:<Building2 className="h-5 w-5"/>}</span><strong>{hrData.branches.find((b)=>b.id===hrData.currentUser.branch_id)?.branch_name||"ยังไม่ได้กำหนด"}</strong></div></div><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs text-slate-500">สถานะวันนี้</p><strong className="mt-2 block text-lg">{todayAttendance?.check_in_at?formatTime(todayAttendance.check_in_at):"ยังไม่ได้เช็กอิน"}</strong></div></div>
+      </section>}
+      {management && tab === "history" && <div className="flex items-center justify-between rounded-3xl bg-[#132644] px-5 py-5 text-white shadow-lg shadow-slate-900/10 sm:px-7">
+        <div><p className="text-sm font-medium text-blue-100">Manager Overview</p><h1 className="mt-1 text-2xl font-bold">ภาพรวมทีมวันนี้</h1><p className="mt-1 text-sm text-blue-100">{currentDate || todayDate} · {teamRows.length} คนในทีม</p></div>
+        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/15 text-white">{hrData.currentUser.photo_data ? <img src={hrData.currentUser.photo_data} alt="" className="h-full w-full object-cover" /> : <Users className="h-7 w-7" />}</div>
+      </div>}
       {management && tab === "history" && <div className="flex flex-wrap gap-2">
         {["admin", "owner"].includes(hrData.currentUser.role) && <select aria-label="กรองสาขา" value={branch} onChange={(e) => { setBranch(e.target.value); setEmployee(""); }} className="rounded border p-2">
           <option value="">ทุกสาขา</option>{hrData.branches.map((item) => <option key={item.id} value={item.id}>{item.branch_name}</option>)}
@@ -405,18 +444,42 @@ export default function AttendancePanel({ management = false }: { management?: b
             <option key={id} value={id}>{name}</option>)}
         </select>
       </div>}
+      {management && tab === "history" && <section aria-label="สถิติการเข้างานวันนี้" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          {label:"มาทำงาน",count:teamStats.present,style:"bg-sky-50 text-sky-800",icon:"👥"},
+          {label:"มาสาย",count:teamStats.late,style:"bg-amber-50 text-amber-800",icon:"◷"},
+          {label:"ขาดงาน",count:teamStats.absent,style:"bg-rose-50 text-rose-800",icon:"×"},
+          {label:"ลางาน",count:teamStats.leave,style:"bg-violet-50 text-violet-800",icon:"▣"},
+        ].map((item)=><article key={item.label} className={`rounded-2xl border border-white p-4 shadow-sm ${item.style}`}><span className="text-2xl">{item.icon}</span><strong className="mt-2 block text-2xl font-bold">{item.count}</strong><span className="text-sm font-medium">{item.label}</span></article>)}
+      </section>}
+      {management && tab === "history" && <section className="grid gap-4 xl:grid-cols-[1fr_1.2fr]">
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold text-[#132644]">Pending Leave Requests ({pendingLeaves.length})</h2><p className="text-sm text-slate-500">คำขอลาที่รอการพิจารณา</p></div><button type="button" onClick={()=>setTab("leave")} className="rounded-xl px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">ดูทั้งหมด <ArrowRight className="inline h-4 w-4" /></button></div>
+          <div className="divide-y divide-slate-100">{pendingLeaves.map((lr)=><div key={lr.id} className="flex items-center gap-3 py-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><CalendarCheck className="h-5 w-5" /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold text-slate-800">{lr.full_name}</p><p className="text-xs text-slate-500">{lr.leave_type} · {lr.start_date.slice(0,10)} – {lr.end_date.slice(0,10)}</p></div><button type="button" onClick={()=>handleReviewLeave(lr.id,"approved")} className="min-h-10 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white">อนุมัติ</button></div>)}
+            {!pendingLeaves.length && <p className="py-6 text-center text-sm text-slate-500">ไม่มีคำขอรออนุมัติ</p>}
+          </div>
+        </div>
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold text-[#132644]">Team Attendance</h2><p className="text-sm text-slate-500">รายชื่อทีมและสถานะลงเวลาวันนี้</p></div><button type="button" onClick={()=>setTab("employment")} className="rounded-xl p-2 text-blue-700 hover:bg-blue-50" aria-label="ดูรายชื่อทีม"><ArrowRight className="h-5 w-5" /></button></div>
+          <div className="divide-y divide-slate-100">{teamRows.slice(0,5).map((person)=><div key={person.user_id} className="flex items-center gap-3 py-3"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky-100 text-sky-800">{person.photo_data ? <img src={person.photo_data} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-5 w-5" />}</span><div className="min-w-0 flex-1"><p className="truncate font-semibold text-slate-800">{person.full_name}</p><p className="text-xs text-slate-500">{formatTime(person.check_in_at)} – {formatTime(person.check_out_at)}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{attendanceLabels[person.status] || person.status}</span></div>)}
+            {!teamRows.length && <p className="py-6 text-center text-sm text-slate-500">ยังไม่มีข้อมูลทีม</p>}
+          </div>
+        </div>
+      </section>}
       {(!management || tab === "history") && <section id={management ? undefined : "mobile-history"} className="scroll-mt-24 space-y-3 rounded-xl border bg-white p-4 sm:p-5">
         <h2 className="font-semibold">สรุปประจำเดือน{management ? " · คน-วัน" : ""}</h2>
         <input type="month" aria-label="เดือนสรุป" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rounded border p-2" />
-        <div className="flex flex-wrap gap-2">{Object.entries(attendanceLabels).filter(([key]) => key !== "leave_pending").map(([key,label]) =>
-          <button key={key} type="button" aria-pressed={monthStatus === key} onClick={() => setMonthStatus(monthStatus === key ? "" : key)}
-            className="rounded border px-3 py-2 text-sm">{label} {monthly.filter((row) => row.status === key).length}</button>)}</div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Object.entries(attendanceLabels).filter(([key]) => key !== "leave_pending").map(([key,label]) => {
+          const colors:Record<string,string>={present:"border-sky-100 bg-sky-50 text-sky-900",late:"border-amber-100 bg-amber-50 text-amber-900",absent:"border-rose-100 bg-rose-50 text-rose-900",leave:"border-violet-100 bg-violet-50 text-violet-900"};
+          return <button key={key} type="button" aria-pressed={monthStatus === key} onClick={() => setMonthStatus(monthStatus === key ? "" : key)}
+            className={`min-h-24 rounded-2xl border p-3 text-left transition hover:-translate-y-0.5 ${colors[key] || "border-slate-100 bg-slate-50"} ${monthStatus===key?"ring-2 ring-blue-500":""}`}><strong className="block text-2xl font-bold">{monthly.filter((row) => row.status === key).length}</strong><span className="mt-1 block text-sm font-medium">{label}</span></button>;
+        })}</div>
         {monthStatus && <ul className="space-y-1 text-sm">{monthly.filter((row) => row.status === monthStatus).map((row) =>
           <li key={row.id}><button type="button" className="underline" onClick={() => setDate(row.work_date)}>{row.work_date}</button>
             {" · "}{row.full_name} · {formatTime(row.check_in_at)} – {formatTime(row.check_out_at)}</li>)}</ul>}
       </section>}
       {management && <nav aria-label="จัดการ HR" className="sticky top-[64px] z-30 -mx-3 flex flex-nowrap gap-2 overflow-x-auto border-y border-slate-200 bg-white/95 p-2 backdrop-blur sm:static sm:mx-0 sm:flex-wrap sm:rounded-xl sm:border sm:p-3">
-        {[["history","วันนี้และประวัติ"],["leave","อนุมัติลา"],["manual","ลงเวลาด้วยมือ"],["radius","รัศมีเช็กอินสาขา"],["devices","Device ID"],["outside","เช็กอินนอกสถานที่"],["overtime","เวลาทำงานและ OT"],["calendar","ปฏิทิน"],["employment","พนักงาน"],["annual","รายงานประจำปี"]].map(([key,label]) =>
+        {[["history","วันนี้และประวัติ"],["leave","อนุมัติลา"],["manual","ลงเวลาด้วยมือ"],["radius","รัศมีเช็กอินสาขา"],["devices","Device ID"],["outside","เช็กอินนอกสถานที่"],["overtime","เวลาทำงานและ OT"],["calendar","ปฏิทิน"],["employment","พนักงาน"],["annual","รายงานประจำปี"],["profile","โปรไฟล์"]].map(([key,label]) =>
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
             className={`rounded-lg px-3 py-2 text-sm ${tab === key ? "bg-[#122546] text-white" : "bg-slate-50"}`}>{label}{key === "leave" && approvalCounts.leave > 0 && <span
               aria-label={`${approvalCounts.leave} คำขอรออนุมัติ`}

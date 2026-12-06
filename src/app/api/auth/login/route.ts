@@ -123,15 +123,15 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
   try {
     const [user] = await sql`
-      SELECT u.id, u.employee_code, u.username, u.full_name, u.role, u.department,
-        u.branch_id, b.branch_name
+      SELECT u.id, u.employee_code, u.username, u.full_name, u.photo_data, u.role, u.department,
+        u.branch_id, b.branch_name, b.image_data AS branch_image_data
       FROM users u LEFT JOIN branches b ON b.id = u.branch_id
       WHERE u.id = ${session.id} AND u.is_active = TRUE
     `;
     if (!user) return NextResponse.json({ error: "บัญชีนี้ไม่พร้อมใช้งาน" }, { status: 401 });
     const allBranches = isGlobalAdmin(user.role as UserRole);
     const branches = await sql`
-      SELECT id, branch_code, branch_name, lat, lng, radius_meters
+      SELECT id, branch_code, branch_name, image_data, lat, lng, radius_meters
       FROM branches WHERE is_active = TRUE AND (${allBranches} OR id = ${user.branch_id})
       ORDER BY branch_name
     `;

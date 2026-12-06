@@ -215,3 +215,8 @@ UPDATE public.users u
  SET department_id = d.id
  FROM public.hrm_departments d
  WHERE u.department_id IS NULL AND trim(u.department) = d.name;
+
+
+-- Optional optimized profile and branch images (admin-managed uploads).
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS photo_data text;
+ALTER TABLE public.branches ADD COLUMN IF NOT EXISTS image_data text;

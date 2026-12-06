@@ -29,6 +29,7 @@ interface AdminUserRow {
   base_salary: number;
   commission_per_part: number;
   is_active: boolean;
+  photo_data?: string | null;
 }
 
 interface DepartmentRow { id: number; name: string; is_active: boolean }
@@ -37,6 +38,23 @@ interface PositionRow { id: number; name: string; department_id: number; departm
 interface Props {
   onBranchesChange: (branches: Branch[]) => void;
   notify: (msg: string) => void;
+}
+
+async function optimizePhoto(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("ไม่สามารถเตรียมรูปภาพได้");
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  let quality = 0.78;
+  let data = canvas.toDataURL("image/jpeg", quality);
+  while (data.length > 320_000 && quality > 0.4) { quality -= 0.1; data = canvas.toDataURL("image/jpeg", quality); }
+  if (data.length > 350_000) throw new Error("รูปมีขนาดใหญ่เกินไป กรุณาเลือกรูปที่เล็กลง");
+  return data;
 }
 
 export default function AdminView({ onBranchesChange, notify }: Props) {
@@ -58,6 +76,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
     lat: "13.7563",
     lng: "100.5018",
     radius_meters: "1000",
+    image_data: "",
   });
 
   // ฟอร์มพนักงาน
@@ -67,6 +86,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
     username: "",
     password: "",
     full_name: "",
+    photo_data: "",
     role: "staff" as Role,
     department_id: "",
     position_id: "",
@@ -145,6 +165,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
       lat: "13.7563",
       lng: "100.5018",
       radius_meters: "1000",
+      image_data: "",
     });
     loadData();
   }
@@ -198,6 +219,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
       username: "",
       password: "",
       full_name: "",
+      photo_data: "",
       role: "staff",
       department_id: departments[0] ? String(departments[0].id) : "",
       position_id: "",
@@ -300,6 +322,12 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
               </div>
             </div>
 
+            <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white text-[#1764e8] ring-1 ring-slate-200">{branchForm.image_data ? <img src={branchForm.image_data} alt="ตัวอย่างรูปสาขา" className="h-full w-full object-cover" /> : <Building2 className="h-7 w-7" />}</div>
+              <label className="flex-1 text-sm font-semibold text-slate-700">รูปสาขา <span className="block text-xs font-normal text-slate-500">เลือกรูปสาขา ระบบย่อรูปให้อัตโนมัติ</span><input type="file" accept="image/*" onChange={async (e) => { const file=e.target.files?.[0]; if(!file)return; try { const image=await optimizePhoto(file); setBranchForm((f)=>({...f,image_data:image})); } catch { notify("เตรียมรูปสาขาไม่สำเร็จ กรุณาเลือกรูปอื่น"); } }} className="mt-2 block w-full text-xs" /></label>
+              {branchForm.image_data && <button type="button" onClick={()=>setBranchForm((f)=>({...f,image_data:""}))} className="rounded-lg border px-3 py-2 text-xs">ลบรูป</button>}
+            </div>
+
             <div className="bg-sky-50/60 border border-sky-100 rounded-xl p-3.5 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#122546]">
@@ -388,6 +416,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                       lat: "13.7563",
                       lng: "100.5018",
                       radius_meters: "1000",
+                      image_data: "",
                     })
                   }
                   className="px-4 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
@@ -419,9 +448,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                 <tbody className="divide-y divide-slate-100">
                   {branches.map((b) => (
                     <tr key={b.id} className="hover:bg-sky-50/30 transition">
-                      <td className="py-3.5 px-4 font-mono text-xs font-bold text-[#122546]">
-                        {b.branch_code}
-                      </td>
+                      <td className="py-3.5 px-4"><span className="inline-flex items-center gap-2"><span className="grid h-10 w-10 place-items-center overflow-hidden rounded-xl bg-blue-50 text-blue-700">{b.image_data ? <img src={b.image_data} alt="" className="h-full w-full object-cover" /> : <Building2 className="h-4 w-4" />}</span><span className="font-mono text-xs font-bold text-[#122546]">{b.branch_code}</span></span></td>
                       <td className="py-3.5 px-4 font-semibold text-slate-800">
                         {b.branch_name}
                       </td>
@@ -460,6 +487,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                               lat: String(b.lat ?? ""),
                               lng: String(b.lng ?? ""),
                               radius_meters: String(b.radius_meters ?? 1000),
+                              image_data: b.image_data || "",
                             })
                           }
                           className="px-3 py-1.5 rounded-lg border border-sky-200 text-[#122546] hover:bg-sky-50 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
@@ -532,6 +560,12 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                 className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-[#122546] outline-none"
               />
 
+              <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 text-blue-700">{userForm.photo_data ? <img src={userForm.photo_data} alt="ตัวอย่างรูปพนักงาน" className="h-full w-full object-cover" /> : <Users className="h-6 w-6" />}</div>
+                <label className="flex-1 text-sm font-semibold text-slate-700">รูปพนักงาน <span className="block text-xs font-normal text-slate-500">เลือกรูปโปรไฟล์ ระบบย่อรูปให้อัตโนมัติ</span><input type="file" accept="image/*" onChange={async (e) => { const file=e.target.files?.[0]; if(!file)return; try { const photo=await optimizePhoto(file); setUserForm((f)=>({...f,photo_data:photo})); } catch { notify("เตรียมรูปพนักงานไม่สำเร็จ กรุณาเลือกรูปอื่น"); } }} className="mt-2 block w-full text-xs" /></label>
+                {userForm.photo_data && <button type="button" onClick={()=>setUserForm((f)=>({...f,photo_data:""}))} className="rounded-lg border px-3 py-2 text-xs">ลบรูป</button>}
+              </div>
+
               <select
                 value={userForm.role}
                 onChange={(e) =>
@@ -601,6 +635,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                         username: "",
                         password: "",
                         full_name: "",
+                        photo_data: "",
                         role: "staff",
                         department_id: departments[0] ? String(departments[0].id) : "",
                         position_id: "",
@@ -639,9 +674,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                         {u.employee_code}
                       </td>
                       <td className="py-3.5 px-4 font-mono text-xs">{u.username}</td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-800">
-                        {u.full_name}
-                      </td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-800"><span className="inline-flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 text-blue-700">{u.photo_data ? <img src={u.photo_data} alt="" className="h-full w-full object-cover" /> : <Users className="h-4 w-4" />}</span>{u.full_name}</span></td>
                       <td className="py-3.5 px-4">
                         <span className="px-2.5 py-1 rounded-full bg-sky-50 text-[#122546] text-xs font-semibold">
                           {ROLE_LABELS[u.role]}
@@ -662,6 +695,7 @@ export default function AdminView({ onBranchesChange, notify }: Props) {
                               username: u.username,
                               password: "",
                               full_name: u.full_name,
+                              photo_data: u.photo_data || "",
                               role: u.role,
                               department_id: String(u.department_id || departments[0]?.id || ""),
                               position_id: String(u.position_id || ""),

@@ -9,12 +9,14 @@ export interface AuthUser {
   department: string;
   branch_id: number | null;
   branch_name: string;
+  photo_data?: string | null;
 }
 
 export interface Branch {
   id: number;
   branch_code: string;
   branch_name: string;
+  image_data?: string | null;
   lat: number | null;
   lng: number | null;
   radius_meters: number;
