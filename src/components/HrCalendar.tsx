@@ -112,66 +112,110 @@ export default function HrCalendar({ management, attendanceRevision = 0 }: { man
     const overnight = "ends_next_day" in plan ? plan.ends_next_day : end < start;
     return sum + Math.max(0, end - start + (overnight ? 1440 : 0) - plan.break_minutes);
   }, 0);
-  return <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
-    <h2 className="text-lg font-semibold">ปฏิทินวันหยุดและการทำงาน</h2>
-    <div className="flex flex-wrap gap-2">
-      <input className={field} aria-label="เดือนปฏิทิน" type="month" value={month} onChange={(e) => {
-        if (e.target.value && e.target.value!==month) {setEditor(null);setData(null);setNotice("");setMonth(e.target.value);setActive(e.target.value+"-01");}
-      }} />
-      {management && data?.all && <select className={field} aria-label="กรองสาขา" value={branch} onChange={(e) => setBranch(e.target.value)}>
-        <option value="">ทุกสาขา</option>{data.branches.map((b) => <option key={b.id} value={b.id}>{b.branch_name}</option>)}
-      </select>}
+  return <section className="space-y-5 overflow-hidden rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+    <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-3">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#122546] text-white shadow-sm">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01"/></svg>
+        </div>
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">HR Planner</p>
+          <h2 className="text-xl font-bold tracking-tight text-slate-900">ปฏิทินงานและวันหยุด</h2>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">{management ? "วางกะ ดูวันหยุด และติดตามการเข้างานของทีม" : "ตารางงานและประวัติการลงเวลาของคุณ"}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-label="เดือนก่อนหน้า" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50" onClick={() => {
+          const [y,m] = month.split("-").map(Number); const value = new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,7);
+          setEditor(null); setData(null); setMonth(value); setActive(value+"-01");
+        }}>‹</button>
+        <input className={field+" h-10 min-w-[160px] border-slate-200 bg-slate-50 font-semibold text-slate-800"} aria-label="เดือนปฏิทิน" type="month" value={month} onChange={(e) => {
+          if (e.target.value && e.target.value!==month) {setEditor(null);setData(null);setNotice("");setMonth(e.target.value);setActive(e.target.value+"-01");}
+        }} />
+        <button type="button" aria-label="เดือนถัดไป" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50" onClick={() => {
+          const [y,m] = month.split("-").map(Number); const value = new Date(Date.UTC(y,m,1)).toISOString().slice(0,7);
+          setEditor(null); setData(null); setMonth(value); setActive(value+"-01");
+        }}>›</button>
+        <button type="button" className="h-10 rounded-xl bg-slate-100 px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-200" onClick={() => {
+          const value = today.slice(0,7); if (value!==month) {setEditor(null);setData(null);setMonth(value);} setActive(today);
+        }}>วันนี้</button>
+        {management && data?.all && <select className={field+" h-10 border-slate-200 bg-slate-50 font-medium"} aria-label="กรองสาขา" value={branch} onChange={(e) => setBranch(e.target.value)}>
+          <option value="">ทุกสาขา</option>{data.branches.map((b) => <option key={b.id} value={b.id}>{b.branch_name}</option>)}
+        </select>}
+      </div>
     </div>
-    {management && <p className="text-sm text-slate-600">มา = ลงเวลาปกติ · ลา = บันทึกเป็นวันลา · สาย = ลงเวลาสาย</p>}
+    {management && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+      <span className="font-semibold text-slate-700">สถานะการทำงาน</span>
+      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500"/>มา · ลงเวลาปกติ</span>
+      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-indigo-500"/>ลา</span>
+      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-500"/>สาย</span>
+      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-400"/>วันหยุด</span>
+    </div>}
     {notice && <p role="status" className="text-sm">{notice}</p>}
     {!data && !notice && <p>กำลังโหลดปฏิทิน…</p>}
     {data && <>
       {!management && <p className="text-sm font-semibold">ตามตารางเดือนนี้ {plans.length} วัน · {Math.floor(minutes / 60)} ชม. {minutes % 60} นาที</p>}
       {management && <section className="space-y-3">
-        <h3 className="font-semibold">ตารางเวรทั้งเดือน</h3>
-        <p className="text-xs text-slate-600">กดชื่อเพื่อตั้งทั้งเดือน หรือกดช่องวันที่เพื่อแก้เฉพาะวัน</p>
-        <div className="max-h-[60vh] overflow-auto rounded-lg border">
-          <table className="border-separate border-spacing-0 text-xs">
-            <thead><tr>
-              <th scope="col" className="sticky left-0 top-0 z-20 min-w-40 border-b bg-slate-100 p-2 text-left">พนักงาน</th>
-              {Array.from({ length: count }, (_, index) => {
-                const date = month + "-" + String(index + 1).padStart(2, "0");
-                const titles = holidays.filter((holiday) => holiday.date === date).map((holiday) => holiday.title);
-                return <th key={date} scope="col" className="sticky top-0 z-10 min-w-28 border-b bg-slate-100 p-2">
-                  {index + 1}{titles.map((title, n) => <span key={n} className="block text-indigo-800">{title}</span>)}
-                </th>;
-              })}
-            </tr></thead>
-            <tbody>{peopleForSchedule.map((person) => <tr key={person.id}>
-              <th scope="row" className="sticky left-0 z-10 border-b bg-white p-2 text-left"><button type="button" className="text-left underline" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(person.id))} onClick={() => openEditor(person,null)}>{person.full_name}<span className="block text-xs">ตั้งวันทำงานอัตโนมัติ</span></button></th>
-              {Array.from({ length: count }, (_, index) => {
-                const date = month + "-" + String(index + 1).padStart(2, "0");
-                const shift = data.shifts.find((item) => item.work_date === date && item.user_id === person.id && item.branch_id === person.branch_id);
-                const rule = data.schedules.find((item) => item.user_id === person.id && item.branch_id === person.branch_id && item.effective_from <= date)
-                  ?? data.schedules.find((item) => item.user_id === null && item.branch_id === person.branch_id && item.effective_from <= date);
-                const holiday = holidays.some((item) => item.date === date && (item.branch_id === null || item.branch_id === person.branch_id));
-                const day = new Date(date + "T00:00:00Z").getUTCDay() || 7;
-                const working = rule?.weekdays.includes(day) && !holiday;
-                return <td key={date} className="border-b border-l p-1">
-                  <button type="button" className="w-full rounded px-1 py-2 hover:bg-indigo-50"
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      const dragged = data.staff.find((item) => String(item.id) === event.dataTransfer.getData("text/plain"));
-                      if (dragged) openEditor(dragged,date);
-                    }}
-                    onClick={() => openEditor(person,date)}>
-                    {shift?.is_day_off ? "วันหยุด" : shift ? `${shift.starts_at.slice(0,5)}–${shift.ends_at.slice(0,5)}${shift.ends_next_day ? " +1" : ""}` :
-                      working && rule ? `${rule.starts_at.slice(0,5)}–${rule.ends_at.slice(0,5)}` :
-                      holiday ? "วันหยุดบริษัท" : rule ? "วันหยุดประจำ" : "รอกำหนดกะ"}
-                    {shift && !shift.is_day_off && holiday && <span className="block text-indigo-800">ทำงานวันหยุด</span>}
-                  </button>
-                </td>;
-              })}
-            </tr>)}</tbody>
-          </table>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="font-semibold text-slate-900">ตารางเวรทั้งเดือน</h3><p className="mt-1 text-xs text-slate-500">แตะชื่อเพื่อตั้งทั้งเดือน · แตะวันที่เพื่อแก้กะเฉพาะวัน</p></div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{peopleForSchedule.length} พนักงาน · {count} วัน</span>
         </div>
-      </section>}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="max-h-[62vh] overflow-auto overscroll-x-contain">
+            <table className="w-full min-w-max border-separate border-spacing-0 text-[11px]">
+              <thead><tr>
+                <th scope="col" className="sticky left-0 top-0 z-30 min-w-[148px] border-b border-r border-slate-200 bg-slate-50 p-3 text-left font-semibold text-slate-700">พนักงาน</th>
+                {Array.from({ length: count }, (_, index) => {
+                  const date = month + "-" + String(index + 1).padStart(2, "0");
+                  const titles = holidays.filter((holiday) => holiday.date === date).map((holiday) => holiday.title);
+                  const weekdayIndex = new Date(date + "T00:00:00Z").getUTCDay();
+                  const weekend = weekdayIndex === 0 || weekdayIndex === 6;
+                  return <th key={date} scope="col" title={titles.join(" · ") || undefined} className={`sticky top-0 z-20 min-w-[76px] border-b border-slate-200 px-1.5 py-2 text-center ${weekend ? "bg-slate-100" : "bg-slate-50"}`}>
+                    <span className="block text-sm font-bold tabular-nums text-slate-800">{index + 1}</span>
+                    <span className="block text-[9px] font-medium text-slate-400">{["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."][weekdayIndex]}</span>
+                    {titles.map((title, n) => <span key={n} className="mx-auto mt-1 block max-w-[68px] truncate rounded-full bg-indigo-100 px-1 py-0.5 text-[8px] font-medium text-indigo-800">{title}</span>)}
+                  </th>;
+                })}
+              </tr></thead>
+              <tbody>{peopleForSchedule.map((person) => <tr key={person.id} className="group">
+                <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-100 bg-white p-2 text-left group-hover:bg-slate-50">
+                  <button type="button" className="flex w-full items-center gap-2 text-left" draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(person.id))} onClick={() => openEditor(person,null)}>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">{person.full_name.trim().slice(0,1)}</span>
+                    <span className="min-w-0"><span className="block max-w-[105px] truncate text-xs font-semibold text-slate-800">{person.full_name}</span><span className="block text-[9px] text-slate-400">ตั้งตารางทั้งเดือน</span></span>
+                  </button>
+                </th>
+                {Array.from({ length: count }, (_, index) => {
+                  const date = month + "-" + String(index + 1).padStart(2, "0");
+                  const shift = data.shifts.find((item) => item.work_date === date && item.user_id === person.id && item.branch_id === person.branch_id);
+                  const rule = data.schedules.filter((item) => item.branch_id === person.branch_id && item.effective_from <= date)
+                    .sort((a,b) => b.effective_from.localeCompare(a.effective_from))
+                    .find((item) => item.user_id === person.id || item.user_id === null);
+                  const holiday = holidays.some((item) => item.date === date && (item.branch_id === null || item.branch_id === person.branch_id));
+                  const day = new Date(date + "T00:00:00Z").getUTCDay() || 7;
+                  const working = rule?.weekdays.includes(day) && !holiday;
+                  const weekend = day === 6 || day === 7;
+                  const cellTone = shift?.is_day_off ? "border-rose-100 bg-rose-50 text-rose-700" : shift ? "border-sky-100 bg-sky-50 text-sky-800" : working ? "border-emerald-100 bg-emerald-50 text-emerald-800" : holiday ? "border-rose-100 bg-rose-50 text-rose-700" : weekend ? "border-slate-200 bg-slate-100 text-slate-500" : "border-slate-100 bg-slate-50 text-slate-400";
+                  return <td key={date} className={`border-b border-l border-slate-100 p-1 ${weekend ? "bg-slate-50/70" : "bg-white"}`}>
+                    <button type="button" title={`${person.full_name} · ${date}`} className={`flex min-h-[44px] w-full flex-col items-center justify-center rounded-lg border px-1 py-1 text-center transition hover:border-[#122546]/30 hover:shadow-sm ${cellTone}`}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const dragged = data.staff.find((item) => String(item.id) === event.dataTransfer.getData("text/plain"));
+                        if (dragged) openEditor(dragged,date);
+                      }}
+                      onClick={() => openEditor(person,date)}>
+                      {shift?.is_day_off ? <span className="font-semibold">หยุด</span> : shift ? <><span className="font-semibold tabular-nums">{shift.starts_at.slice(0,5)}</span><span className="text-[9px] tabular-nums">ถึง {shift.ends_at.slice(0,5)}{shift.ends_next_day ? " +1" : ""}</span></> :
+                        working && rule ? <><span className="font-semibold tabular-nums">{rule.starts_at.slice(0,5)}</span><span className="text-[9px] tabular-nums">ถึง {rule.ends_at.slice(0,5)}</span></> :
+                        holiday ? <span className="font-medium">วันหยุด</span> : rule ? <span>หยุดประจำ</span> : <span>—</span>}
+                      {shift && !shift.is_day_off && holiday && <span className="mt-0.5 text-[8px] font-semibold">ทำงานวันหยุด</span>}
+                    </button>
+                  </td>;
+                })}
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-[10px] text-slate-500">เลื่อนแนวนอนเพื่อดูวันอื่น · แตะช่องเพื่อแก้ไขเวลา</div>
+        </div>      </section>}
       <div className="grid grid-cols-7 gap-1 text-[10px] sm:text-xs">
         {["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."].map((d) => <div className="p-1 text-center font-semibold" key={d}>{d}</div>)}
         {Array.from({length:start},(_,index) => <span key={"blank"+index}/>)}
@@ -197,7 +241,7 @@ export default function HrCalendar({ management, attendanceRevision = 0 }: { man
           </button>;
         })}
       </div>
-      <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-sm">
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 text-sm shadow-sm">
         <strong>{active}</strong>
         {!management && !selected && <p>ไม่มีรายการลงเวลา</p>}
         {!management && selected && <p>{labels[selected.status] ?? selected.status} · เข้า {show(selected.check_in_at)} · ออก {show(selected.check_out_at)}</p>}
