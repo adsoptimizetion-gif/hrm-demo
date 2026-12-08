@@ -555,23 +555,64 @@ export default function AttendancePanel({ management = false, navigationTab }: {
           {!outside && !(hrData.outsideRequests ?? []).length && <p className="text-sm text-slate-500">ยังไม่มีคำขอ</p>}
         </section>
       )}
-      {management && tab === "history" && <section className="space-y-4 overflow-x-auto rounded-xl border bg-white p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="font-semibold">ประวัติการลงเวลา</h2>
-          <input aria-label="วันที่ลงเวลา" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="rounded border p-2" />
-          <button type="button" onClick={() => setDate(getBangkokDate())} className="rounded border px-3 py-2 text-sm">วันนี้</button>
+      {management && tab === "history" && <section className="space-y-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#122546] text-white">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Attendance log</p><h2 className="text-lg font-bold text-slate-900">ประวัติการลงเวลา</h2><p className="text-xs text-slate-500">ตรวจเวลาเข้า–ออกและสถานะของทีม</p></div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input aria-label="วันที่ลงเวลา" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700" />
+            <button type="button" onClick={() => setDate(getBangkokDate())} className="h-10 rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">วันนี้</button>
+            {hrData.date === date && <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{hrData.attendance.filter(matches).length} คน</span>}
+          </div>
         </div>
-        {hrData.date !== date ? <p>กำลังโหลดข้อมูล…</p> :
-          <table className="w-full min-w-[620px] text-left text-sm"><thead><tr><th>พนักงาน</th><th>เข้างาน</th><th>เลิกงาน</th><th>สถานะ</th><th>Device ID</th></tr></thead>
-            <tbody>{hrData.attendance.filter(matches).map((row) => <tr key={row.user_id} className="border-t">
-              <td className="py-2">{row.full_name}</td><td>{formatTime(row.check_in_at)}</td><td>{formatTime(row.check_out_at)}</td>
-              <td>{attendanceLabels[row.status] ?? row.status ?? "ยังไม่ลงเวลา"}</td>
-              <td className={sharedDevices.has(row.device_id) ? "break-all bg-red-50 px-2 font-mono text-xs text-red-900" : "break-all px-2 font-mono text-xs"}>
-                {row.device_id?.trim() || "—"}
-                {sharedDevices.has(row.device_id) && <span className="ml-2 font-sans font-semibold">พบใช้ร่วมหลายบัญชี</span>}
-              </td>
-            </tr>)}</tbody></table>}
-        {hrData.date === date && !hrData.attendance.length && <p className="text-sm text-slate-500">ยังไม่มีข้อมูลในวันที่เลือก</p>}
+        {hrData.date !== date ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">กำลังโหลดข้อมูล…</p> : <>
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 md:block">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr>
+                <th className="px-4 py-3">พนักงาน</th><th className="px-4 py-3">เข้างาน</th><th className="px-4 py-3">เลิกงาน</th><th className="px-4 py-3">สถานะ</th><th className="px-4 py-3">Device ID</th>
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100">{hrData.attendance.filter(matches).map((row) => {
+                const label = attendanceLabels[row.status] ?? row.status ?? "ยังไม่ลงเวลา";
+                const tone = row.status === "present" ? "bg-emerald-50 text-emerald-700" : row.status === "late" ? "bg-amber-50 text-amber-700" : row.status === "leave" ? "bg-indigo-50 text-indigo-700" : row.status === "absent" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600";
+                return <tr key={row.user_id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-3 font-semibold text-slate-800">{row.full_name}</td>
+                  <td className="px-4 py-3 font-mono tabular-nums text-slate-700">{formatTime(row.check_in_at)}</td>
+                  <td className="px-4 py-3 font-mono tabular-nums text-slate-700">{formatTime(row.check_out_at)}</td>
+                  <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span></td>
+                  <td className={sharedDevices.has(row.device_id) ? "max-w-[240px] break-all bg-rose-50 px-4 py-3 font-mono text-xs text-rose-800" : "max-w-[240px] break-all px-4 py-3 font-mono text-xs text-slate-500"}>
+                    {row.device_id?.trim() || "—"}{sharedDevices.has(row.device_id) && <span className="ml-2 font-sans font-semibold">พบใช้ร่วมหลายบัญชี</span>}
+                  </td>
+                </tr>;
+              })}</tbody>
+            </table>
+          </div>
+          <div className="space-y-3 md:hidden">{hrData.attendance.filter(matches).map((row) => {
+            const label = attendanceLabels[row.status] ?? row.status ?? "ยังไม่ลงเวลา";
+            const tone = row.status === "present" ? "bg-emerald-50 text-emerald-700" : row.status === "late" ? "bg-amber-50 text-amber-700" : row.status === "leave" ? "bg-indigo-50 text-indigo-700" : row.status === "absent" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600";
+            const shared = sharedDevices.has(row.device_id);
+            return <article key={row.user_id} className={`rounded-2xl border p-4 ${shared ? "border-rose-200 bg-rose-50/40" : "border-slate-200 bg-white"}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-600">{row.full_name.trim().slice(0,1)}</span>
+                  <span className="truncate font-semibold text-slate-900">{row.full_name}</span>
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone}`}>{label}</span>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-slate-50 p-3"><span className="block text-[10px] font-medium text-slate-400">เวลาเข้างาน</span><span className="mt-1 block font-mono text-base font-bold tabular-nums text-slate-800">{formatTime(row.check_in_at)}</span></div>
+                <div className="rounded-xl bg-slate-50 p-3"><span className="block text-[10px] font-medium text-slate-400">เวลาออกงาน</span><span className="mt-1 block font-mono text-base font-bold tabular-nums text-slate-800">{formatTime(row.check_out_at)}</span></div>
+              </div>
+              <div className="mt-3 border-t border-slate-100 pt-3 text-[10px] text-slate-500"><span className="font-semibold text-slate-600">Device ID</span><span className="ml-2 break-all font-mono">{row.device_id?.trim() || "—"}</span>
+                {shared && <p className="mt-2 rounded-lg bg-rose-100 px-3 py-2 font-semibold text-rose-800">พบใช้อุปกรณ์ร่วมหลายบัญชี</p>}
+              </div>
+            </article>;
+          })}</div>
+          {hrData.date === date && !hrData.attendance.filter(matches).length && <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">ไม่มีประวัติการลงเวลาในวันที่เลือก</p>}
+        </>}
       </section>}
       {!management && <HrCalendar management={false} attendanceRevision={attendanceRevision} />}
         <div className="space-y-6">

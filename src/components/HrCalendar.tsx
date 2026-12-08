@@ -226,18 +226,27 @@ export default function HrCalendar({ management, attendanceRevision = 0 }: { man
           const plan = management ? undefined : personalPlan(date);
           const log = data.attendance.find((r) => r.date===date);
           const shifts = (data.shifts ?? []).filter((item) => item.work_date===date && (!branch || String(item.branch_id)===branch));
-          return <button key={date} className={`min-h-24 rounded border px-1 py-1 text-left ${active===date ? "ring-2 ring-[#122546]" : ""} ${events.length ? "bg-indigo-50 text-indigo-900" : "bg-white"}`}
+          const weekend = [0,6].includes(new Date(date + "T00:00:00Z").getUTCDay());
+          return <button key={date} aria-label={`วันที่ ${index+1} · มา ${total.present} · ลา ${total.leave} · สาย ${total.late} · จัดกะ ${shifts.length}`} className={`flex min-h-[76px] flex-col rounded-xl border p-1.5 text-left transition sm:min-h-24 sm:p-2 ${active===date ? "border-[#122546] bg-indigo-50 ring-2 ring-[#122546]/15" : weekend ? "border-slate-200 bg-slate-50 hover:border-slate-300" : "border-slate-200 bg-white hover:border-slate-300"} ${events.length ? "border-rose-200 bg-rose-50/70" : ""}`}
             type="button" aria-pressed={active===date}
             onClick={() => {setActive(date);setDraft((p) => ({...p,id:0,date,title:""}));}}>
-            <span className="font-semibold">{index+1}</span>
-            {events.length > 0 && <span className="block truncate">วันหยุด {events.length>1 ? events.length : ""}</span>}
-            {management && <span className="block tabular-nums"><span className="block text-emerald-800">มา {total.present}</span><span className="block text-indigo-800">ลา {total.leave}</span><span className="block text-amber-900">สาย {total.late}</span><span className="block text-slate-600">จัดกะ {shifts.filter((item) => !item.is_day_off).length}</span></span>}
-            {plan && !shifts.length && <span className="block">{plan.starts_at.slice(0,5)}–{plan.ends_at.slice(0,5)}</span>}
-            {log && <span className="block truncate">{labels[log.status] ?? log.status}</span>}
-            {log?.check_in_at && <span className="block whitespace-nowrap tabular-nums">เข้า {show(log.check_in_at)}</span>}
-            {log?.check_out_at && <span className="block whitespace-nowrap tabular-nums">ออก {show(log.check_out_at)}</span>}
-            {shifts.slice(0,2).map((item) => <span key={item.id} className="mt-1 block truncate rounded bg-sky-100 px-1 text-[9px] text-sky-950">{item.full_name} {item.is_day_off ? "วันหยุด" : item.starts_at.slice(0,5)+"–"+item.ends_at.slice(0,5)}{item.ends_next_day?" +1":""}</span>)}
-            {shifts.length>2 && <span className="block text-[9px]">+{shifts.length-2} กะ</span>}
+            <span className="flex w-full items-center justify-between gap-1">
+              <span className="text-xs font-bold tabular-nums text-slate-800">{index+1}</span>
+              {date===today && <span className="rounded-full bg-[#122546] px-1.5 py-0.5 text-[8px] font-semibold text-white">วันนี้</span>}
+            </span>
+            {events.length > 0 && <span className="mt-1 block truncate rounded-md bg-rose-100 px-1 py-0.5 text-[8px] font-semibold text-rose-800 sm:text-[10px]">วันหยุด{events.length>1 ? ` ${events.length}` : ""}</span>}
+            {management && <span className="mt-1 grid w-full grid-cols-2 gap-x-1 gap-y-0.5 text-[9px] font-semibold tabular-nums sm:flex sm:flex-wrap sm:gap-2">
+              <span aria-label={`มาทำงาน ${total.present} คน`} className="inline-flex items-center gap-0.5 text-emerald-700"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>{total.present}<span className="hidden sm:inline">มา</span></span>
+              <span aria-label={`ลา ${total.leave} คน`} className="inline-flex items-center gap-0.5 text-indigo-700"><i className="h-1.5 w-1.5 rounded-full bg-indigo-500"/>{total.leave}<span className="hidden sm:inline">ลา</span></span>
+              <span aria-label={`มาสาย ${total.late} คน`} className="inline-flex items-center gap-0.5 text-amber-700"><i className="h-1.5 w-1.5 rounded-full bg-amber-500"/>{total.late}<span className="hidden sm:inline">สาย</span></span>
+              <span aria-label={`จัดกะ ${shifts.filter((item) => !item.is_day_off).length} คน`} className="inline-flex items-center gap-0.5 text-slate-600"><i className="h-1.5 w-1.5 rounded-full bg-slate-400"/>{shifts.filter((item) => !item.is_day_off).length}<span className="hidden sm:inline">กะ</span></span>
+            </span>}
+            {plan && !shifts.length && <span className="mt-1 hidden truncate text-[10px] text-sky-800 sm:block">{plan.starts_at.slice(0,5)}–{plan.ends_at.slice(0,5)}</span>}
+            {log && <span className="mt-1 hidden truncate text-[10px] text-slate-600 sm:block">{labels[log.status] ?? log.status}</span>}
+            {log?.check_in_at && <span className="hidden whitespace-nowrap text-[9px] tabular-nums text-slate-500 sm:block">เข้า {show(log.check_in_at)}</span>}
+            {log?.check_out_at && <span className="hidden whitespace-nowrap text-[9px] tabular-nums text-slate-500 sm:block">ออก {show(log.check_out_at)}</span>}
+            {shifts.slice(0,2).map((item) => <span key={item.id} className="mt-1 hidden truncate rounded-md bg-sky-100 px-1 text-[9px] text-sky-950 sm:block">{item.full_name} {item.is_day_off ? "วันหยุด" : item.starts_at.slice(0,5)+"–"+item.ends_at.slice(0,5)}{item.ends_next_day?" +1":""}</span>)}
+            {shifts.length>2 && <span className="hidden text-[9px] text-slate-500 sm:block">+{shifts.length-2} กะ</span>}
           </button>;
         })}
       </div>
