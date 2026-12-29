@@ -9,7 +9,7 @@ const kanit = Kanit({
 });
 
 export const metadata: Metadata = {
-  title: "HRM — ระบบบริหารงานบุคคล",
+  title: "GameWork HRM — ระบบบริหารงานบุคคล",
   description: "ระบบ HR สำหรับลงเวลา จัดการพนักงาน วันลา ตารางกะ และแอดมินหลังบ้าน",
 };
 

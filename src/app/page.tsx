@@ -105,7 +105,7 @@ export default function HRMApp() {
             <Wrench className="w-6 h-6 animate-spin" />
           </div>
           <p className="text-sm font-medium text-slate-500">
-            กำลังเตรียมระบบ HRM...
+            กำลังเตรียมระบบ GameWork HRM...
           </p>
         </div>
       </div>
@@ -122,7 +122,7 @@ export default function HRMApp() {
               <Wrench className="w-7 h-7" />
             </div>
             <h1 className="text-2xl font-bold tracking-wide text-slate-800">
-              HRM
+              GameWork HRM
             </h1>
             <p className="text-xs text-slate-400 mt-1">
               เข้าสู่ระบบบริหารงานบุคคล
@@ -192,7 +192,7 @@ export default function HRMApp() {
       {toast && <div role="status" className="fixed bottom-5 right-5 z-[200] bg-[#122546] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-sm font-semibold"><CheckCircle2 className="w-4 h-4 text-[#122546] bg-white rounded-full shrink-0" /><span>{toast}</span></div>}
       <header className="bg-[#132644] text-white sticky top-0 z-50 shadow-sm">
         <div className="max-w-[1600px] mx-auto px-4 md:px-6 h-[64px] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-white/15"><Building2 className="h-5 w-5" /></div><div><h1 className="text-base md:text-lg font-bold tracking-wider leading-none">HRM <span className="hidden font-normal tracking-normal text-blue-100 sm:inline">| HR Management</span></h1><p className="text-[11px] text-blue-100/80">ระบบบริหารงานบุคคล</p></div></div>
+          <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-2xl bg-white/15"><Building2 className="h-5 w-5" /></div><div><h1 className="text-base md:text-lg font-bold tracking-wider leading-none">GameWork HRM <span className="hidden font-normal tracking-normal text-blue-100 sm:inline">| HR Management</span></h1><p className="text-[11px] text-blue-100/80">ระบบบริหารงานบุคคล</p></div></div>
           <div className="flex items-center gap-2 sm:gap-3"><div className="hidden sm:flex flex-col text-right"><span className="text-sm font-bold leading-tight">{user.full_name}</span><span className="text-[11px] text-blue-100">{ROLE_LABELS[user.role]} · {user.branch_name || "ทุกสาขา"}</span></div><button type="button" aria-label="ไปยังคำขออนุมัติ" onClick={() => { if (canManageHr) { setActiveMenu("hr"); setManagerTab("leave"); } else document.getElementById("mobile-leave")?.scrollIntoView({behavior:"smooth"}); }} className="relative grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><Bell className="h-5 w-5" /></button>{isAdminOrOwner && <button type="button" aria-label="ไปหลังบ้าน" onClick={() => setActiveMenu("admin")} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><Menu className="h-5 w-5" /></button>}<button onClick={handleLogout} aria-label="ออกจากระบบ" title="ออกจากระบบ" className="p-2 rounded-xl hover:bg-white/15 transition cursor-pointer"><LogOut className="w-4 h-4" /></button></div>
         </div>
         <div className="hidden border-b border-slate-200 text-slate-600 md:block"><div className="max-w-[1600px] mx-auto px-4 md:px-6 flex items-center gap-1 overflow-x-auto">{menus.filter(m => m.visible).map(m => {const active = activeMenu === m.id; return <button key={m.id} onClick={() => setActiveMenu(m.id)} aria-current={active ? "page" : undefined} className={active ? "px-4 py-3 text-sm font-semibold flex items-center gap-2 whitespace-nowrap border-b-2 text-[#122546] border-[#122546] bg-sky-50/50" : "px-4 py-3 text-sm font-semibold flex items-center gap-2 whitespace-nowrap border-b-2 text-slate-600 border-transparent hover:text-[#122546] hover:bg-slate-50"}>{m.icon}<span>{m.label}</span></button>;})}</div></div>

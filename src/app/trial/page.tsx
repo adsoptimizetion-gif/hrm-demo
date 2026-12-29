@@ -60,7 +60,7 @@ export default function TrialPage() {
   return <main className="min-h-screen bg-slate-50 text-slate-900">
     <header className="bg-[#132644] text-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-        <div className="flex items-center gap-3"><div className="rounded-xl bg-white/15 p-2"><Building2/></div><div><strong className="text-lg">HRM</strong><p className="text-xs text-slate-200">พื้นที่ทดลองใช้งาน</p></div></div>
+        <div className="flex items-center gap-3"><div className="rounded-xl bg-white/15 p-2"><Building2/></div><div><strong className="text-lg">GameWork HRM</strong><p className="text-xs text-slate-200">พื้นที่ทดลองใช้งาน</p></div></div>
         {data ? <button className="flex items-center gap-2 text-sm" disabled={busy} onClick={() => send({action:"logout"})}><LogOut size={17}/>ออกจากระบบ</button> :
           <a href="/" className="flex items-center gap-2 text-sm"><ArrowLeft size={17}/>กลับหน้าหลัก</a>}
       </div>
@@ -68,7 +68,7 @@ export default function TrialPage() {
     <div className="mx-auto max-w-5xl space-y-5 px-4 py-6">
       {message && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">{message}</div>}
       {!data ? <section className={panel + " mx-auto max-w-md space-y-4"}>
-        <div><p className="text-xs font-semibold text-blue-700">HRM TRIAL</p><h1 className="mt-1 text-2xl font-bold">{mode === "register" ? "เริ่มทดลองใช้ HRM" : "เข้าสู่พื้นที่ทดลอง"}</h1>
+        <div><p className="text-xs font-semibold text-blue-700">GAMEWORK HRM TRIAL</p><h1 className="mt-1 text-2xl font-bold">{mode === "register" ? "เริ่มทดลองใช้ GameWork HRM" : "เข้าสู่พื้นที่ทดลอง"}</h1>
           <p className="mt-2 text-sm text-slate-600">ทดลอง 30 วัน พร้อมข้อมูลตัวอย่างแยกสำหรับบริษัทของคุณ</p></div>
         <div className="flex gap-2"><button className={mode === "register" ? primary : secondary} onClick={() => {setMode("register");setMessage("");}}>ลงทะเบียน</button>
           <button className={mode === "login" ? primary : secondary} onClick={() => {setMode("login");setMessage("");}}>เข้าสู่ระบบ</button></div>
