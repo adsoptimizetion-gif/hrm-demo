@@ -173,6 +173,7 @@ export default function HRMApp() {
               {loginLoading ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
             </button>
           </form>
+          <div className="px-8 pb-6 text-center"><a href="/trial" className="text-sm font-semibold text-blue-700 hover:underline">ทดลองใช้ HRM สำหรับบริษัท</a></div>
         </div>
       </div>
     );
