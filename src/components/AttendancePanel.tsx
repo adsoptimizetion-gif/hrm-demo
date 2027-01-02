@@ -6,6 +6,7 @@ import { Building2, CalendarDays, CheckCircle2, Clock3, MapPin, UserRound, Users
 import OvertimePanel from "@/components/OvertimePanel";
 import HrCalendar from "@/components/HrCalendar";
 import HrEmployment from "@/components/HrEmployment";
+import AttendanceExceptions from "@/components/AttendanceExceptions";
 
 
 interface BranchItem {
@@ -479,7 +480,7 @@ export default function AttendancePanel({ management = false, navigationTab }: {
             {" · "}{row.full_name} · {formatTime(row.check_in_at)} – {formatTime(row.check_out_at)}</li>)}</ul>}
       </section>}
       {management && <nav aria-label="จัดการ HR" className="sticky top-[64px] z-30 -mx-3 flex flex-nowrap gap-2 overflow-x-auto border-y border-slate-200 bg-white/95 p-2 backdrop-blur sm:static sm:mx-0 sm:flex-wrap sm:rounded-xl sm:border sm:p-3">
-        {[["history","วันนี้และประวัติ"],["leave","อนุมัติลา"],["manual","ลงเวลาด้วยมือ"],["radius","รัศมีเช็กอินสาขา"],["devices","Device ID"],["outside","เช็กอินนอกสถานที่"],["overtime","เวลาทำงานและ OT"],["calendar","ปฏิทิน"],["employment","พนักงาน"],["annual","รายงานประจำปี"],["profile","โปรไฟล์"]].map(([key,label]) =>
+        {[["history","วันนี้และประวัติ"],["exceptions","ตรวจสอบเวลา"],["leave","อนุมัติลา"],["manual","ลงเวลาด้วยมือ"],["radius","รัศมีเช็กอินสาขา"],["devices","Device ID"],["outside","เช็กอินนอกสถานที่"],["overtime","เวลาทำงานและ OT"],["calendar","ปฏิทิน"],["employment","พนักงาน"],["annual","รายงานประจำปี"],["profile","โปรไฟล์"]].map(([key,label]) =>
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
             className={`rounded-lg px-3 py-2 text-sm ${tab === key ? "bg-[#122546] text-white" : "bg-slate-50"}`}>{label}{key === "leave" && approvalCounts.leave > 0 && <span
               aria-label={`${approvalCounts.leave} คำขอรออนุมัติ`}
@@ -506,6 +507,8 @@ export default function AttendancePanel({ management = false, navigationTab }: {
       )}
       {(!management || tab === "overtime") && <OvertimePanel management={management} />}
       {management && tab === "calendar" && <HrCalendar management />}
+      {management && tab === "exceptions" && <AttendanceExceptions />}
+      {management && (tab === "history" || tab === "annual") && <button type="button" onClick={()=>setTab("exceptions")} className="flex min-h-12 w-full items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-left text-sm font-semibold text-[#122546]">ตรวจสอบความผิดปกติการลงเวลา <ArrowRight className="h-4 w-4" /></button>}
       {management && (tab === "employment" || tab === "annual") && <HrEmployment key={tab} report={tab === "annual"} />}
       {management && tab === "devices" && (
         <section className="space-y-3 overflow-x-auto rounded-xl border bg-white p-5">
